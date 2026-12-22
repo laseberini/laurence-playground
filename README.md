@@ -131,6 +131,9 @@ for each common Black reply.
 
 **Live:** https://laseberini.github.io/laurence-playground/scotch-gambit/
 
+- **Play by principles** — 25 positions from the Center Game, the Scotch and
+  other king's pawn openings. Any good move counts, and it names the principle
+  behind it. Missed ones come back.
 - **Learn** — an arrow shows each move, with what it does and why. You play it.
 - **Drill** — play the line from memory. A wrong move shows Black's best answer.
   A run with no mistakes or hints earns a star (up to 3 per line).
