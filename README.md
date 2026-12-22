@@ -124,6 +124,20 @@ explained in plain words. Every line was checked with Stockfish.
   Lines you get wrong come back straight away.
 - Progress stays on the phone; Settings has a backup code to copy or restore.
 
+## ♗ Scotch Gambit — [`scotch-gambit/`](scotch-gambit/index.html)
+
+Teaches one chess opening, the Scotch Gambit, from White's side. 10 lines, one
+for each common Black reply.
+
+**Live:** https://laseberini.github.io/laurence-playground/scotch-gambit/
+
+- **Learn** — an arrow shows each move, with what it does and why. You play it.
+- **Drill** — play the line from memory. A wrong move shows Black's best answer.
+  A run with no mistakes or hints earns a star (up to 3 per line).
+- **Surprise drill** — Black picks from the lines you've learned.
+- Lines and answers to wrong moves were worked out with Stockfish and are stored
+  in the page. Progress stays on the phone, and the app updates itself.
+
 ## 🧩 Picture Sudoku — [`picture-sudoku/`](picture-sudoku/index.html)
 
 Sudoku for kids, with pictures instead of numbers: animals, fruit, vehicles
