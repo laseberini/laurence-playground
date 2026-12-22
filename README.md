@@ -124,22 +124,20 @@ explained in plain words. Every line was checked with Stockfish.
   Lines you get wrong come back straight away.
 - Progress stays on the phone; Settings has a backup code to copy or restore.
 
-## ♗ Scotch Gambit — [`scotch-gambit/`](scotch-gambit/index.html)
+## ♘ Chess Principles — [`scotch-gambit/`](scotch-gambit/index.html)
 
-Teaches one chess opening, the Scotch Gambit, from White's side. 10 lines, one
-for each common Black reply.
+"What would you play?" 90 early positions as White, mostly from the Center Game
+and common replies to 1.e4. Nothing to memorise: any good move counts, and it
+names the principle behind it. (It started as a Scotch Gambit trainer, so the
+folder keeps that name to keep saved links working.)
 
 **Live:** https://laseberini.github.io/laurence-playground/scotch-gambit/
 
-- **Play by principles** — 25 positions from the Center Game, the Scotch and
-  other king's pawn openings. Any good move counts, and it names the principle
-  behind it. Missed ones come back.
-- **Learn** — an arrow shows each move, with what it does and why. You play it.
-- **Drill** — play the line from memory. A wrong move shows Black's best answer.
-  A run with no mistakes or hints earns a star (up to 3 per line).
-- **Surprise drill** — Black picks from the lines you've learned.
-- Lines and answers to wrong moves were worked out with Stockfish and are stored
-  in the page. Progress stays on the phone, and the app updates itself.
+- Rounds of 8. A bad move shows Black's best answer; try again or tap Show me.
+- Retry any position or the whole round, retry the ones you missed, or work on
+  one principle. Only the first try counts.
+- Every legal move in every position was rated with Stockfish and is stored in
+  the page. Progress stays on the phone, and the app updates itself.
 
 ## 🧩 Picture Sudoku — [`picture-sudoku/`](picture-sudoku/index.html)
 
