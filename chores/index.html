@@ -212,7 +212,7 @@
   .top{ display: flex; gap: 8px; align-items: stretch; }
   .top .word{ flex: 1; font: 700 26px/1.2 var(--display); align-self: center; }
   .views{ flex: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 4px; background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 4px; }
-  .views button{ border: 0; background: none; border-radius: 14px; min-height: 44px; font: 600 17px/1.2 var(--display); color: var(--muted); }
+  .views button{ white-space: nowrap; padding: 0 6px; border: 0; background: none; border-radius: 14px; min-height: 44px; font: 600 17px/1.2 var(--display); color: var(--muted); }
   .views button[aria-pressed="true"]{ background: var(--kid); color: var(--on-kid); }
   .gear{ border: 1px solid var(--line); background: var(--surface); border-radius: 18px; width: 54px; min-height: 54px; font-size: 22px; flex: none; }
   body.is-today{ --kid: var(--ink); --kid-soft: var(--line); --on-kid: var(--bg); }
@@ -229,7 +229,9 @@
     padding: 14px 10px 16px; display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center;
     transition: transform .1s;
   }
-  .tile:active{ transform: scale(.96); }
+  .tile:active:not(:disabled){ transform: scale(.96); }
+  .tile:disabled{ cursor: default; opacity: 1; }
+  .undone{ min-height: 44px; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; }
   @supports (grid-template-rows: subgrid){ .tcol{ display: grid; grid-row: span 2; grid-template-rows: subgrid; row-gap: 8px; } .tiles{ row-gap: 8px; } }
   .tile .who{ display: flex; align-items: center; gap: 8px; max-width: 100%; font: 600 19px/1.1 var(--display); overflow-wrap: anywhere; }
   .tile .av{ --kid: var(--kc); --kid-soft: var(--surface); width: 40px; height: 40px; }
@@ -248,8 +250,6 @@
   .tile.saving .av{ --kid-soft: var(--kcs); }
   .tile.saving .bar{ width: 100%; height: 12px; background: var(--kcs); }
   .tile.saving .bar i{ background: var(--kc); }
-  .tile.stamp .big{ animation: stamp .5s cubic-bezier(.2, 1.6, .4, 1); }
-  @keyframes stamp{ 0%{ transform: scale(2.2) rotate(-18deg); opacity: 0 } 100%{ transform: none; opacity: 1 } }
   .under{ min-height: 24px; display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; text-align: center; }
   .strikes{ display: flex; gap: 5px; align-items: center; color: var(--danger); }
   .strikes i{ width: 13px; height: 13px; border-radius: 50%; border: 2px solid var(--danger); }
@@ -354,7 +354,7 @@
 
   @media (prefers-reduced-motion: reduce){
     .chore, .kid, .bar i{ transition: none; }
-    .chore.pop, .chore.ouch, .tile.stamp .big, .kid.bump .bal, .sheet{ animation: none; }
+    .chore.pop, .chore.ouch, .kid.bump .bal, .sheet{ animation: none; }
     .tile{ transition: none; }
   }
 </style>
@@ -364,8 +364,8 @@
 
   <div class="top">
     <div class="word" id="word">Chore Jar</div>
-    <div class="views" id="views" role="group" aria-label="Today or goals">
-      <button data-view="today">Today</button>
+    <div class="views" id="views" role="group" aria-label="Daily chores or goals">
+      <button data-view="today">Daily Chores</button>
       <button data-view="goals">Goals</button>
     </div>
     <button class="gear" data-edit="menu" aria-label="Settings">⚙️</button>
@@ -398,7 +398,7 @@
 
   <form class="card" id="new-goal" autocomplete="off" hidden>
     <h2>Start a goal for <span class="kidname"></span></h2>
-    <p class="hint">Paid chores come back, and <span class="kidname"></span>'s daily jobs pause until the goal is finished.</p>
+    <p class="hint">Paid chores come back, and <span class="kidname"></span>'s daily chores pause until the goal is finished.</p>
     <label class="lbl">What is it?
       <input class="field" id="ng-name" placeholder="e.g. LEGO U-Wing" required></label>
     <label class="lbl">What does it cost?
@@ -506,7 +506,7 @@
       <h2 id="catch-title"></h2>
       <button class="btn ghost" id="catch-close">Close</button>
     </div>
-    <p class="hint">Tap the extra chore. It clears one missed job, with no money.</p>
+    <p class="hint">Tap the extra chore. It clears one missed chore, with no money.</p>
     <div class="chores" id="catch"></div>
   </div>
 </div>
@@ -554,11 +554,11 @@
     </form>
 
     <div class="sec" data-page="daily">
-      <p class="hint">For any child without a savings goal. The jobs swap between the children every day, and are not paid. Changes here start with today's job.</p>
-      <label class="check"><input type="checkbox" id="daily-on"> Use daily jobs when there's no goal</label>
+      <p class="hint">For any child without a savings goal. The chores swap between the children every day, and are not paid. Changes here start with today's chore.</p>
+      <label class="check"><input type="checkbox" id="daily-on"> Use daily chores when there's no goal</label>
       <div class="sec" id="job-list"></div>
-      <button class="btn ghost" type="button" id="job-add">+ Add a daily job</button>
-      <label class="lbl">Missed jobs before the warning shows
+      <button class="btn ghost" type="button" id="job-add">+ Add a daily chore</button>
+      <label class="lbl">Missed chores before the warning shows
         <input class="field num" id="daily-limit" type="number" inputmode="numeric" min="1" step="1"></label>
       <label class="lbl">What the warning says
         <input class="field" id="daily-warn"></label>
@@ -645,7 +645,7 @@
       seeded: { zac: true, adam: true, setTable: true, poolLeaves: true, penalties: true }
     };
   }
-  // daily jobs, for a child without a goal. days[date][kid] = { name, icon, status, by }
+  // daily chores, for a child without a goal. days[date][kid] = { name, icon, status, by }
   // status: done | missed | off | madeup (missed, then cleared by an extra chore)
   function freshDaily(on){
     return {
@@ -783,7 +783,7 @@
     renderGoal(kid, t.owed);
     renderNudge();
     renderToday(today);
-    // having a goal or not decides whether paid chores or daily jobs count
+    // having a goal or not decides whether paid chores or daily chores count
     var g = goals()[kid], idle = !g && state.daily.on, hasLog = state.log.some(function(e){ return e.kid === kid; });
     $('new-goal').hidden = today || !idle;
     $('goal').hidden = today || !g;
@@ -861,7 +861,7 @@
     $('more').hidden = items.length <= showCount;
   }
 
-  // ---- daily jobs
+  // ---- daily chores
   function isDaily(k){ return state.daily.on && state.daily.jobs.length > 0 && !goals()[k.id]; }
   function dayKey(d){ return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
   function keyDate(key){ var a = key.split('-'); return new Date(+a[0], a[1] - 1, +a[2]); }
@@ -918,17 +918,6 @@
     save(); render(); scrollTo(0, 0);
   });
 
-  // done days in a row, skipping days off; today counts once it is ticked
-  function streak(kid){
-    var n = 0, ks = Object.keys(state.daily.days).sort().reverse();
-    for (var i = 0; i < ks.length; i++) {
-      var r = dayRec(ks[i], kid);
-      if (!r || r.status === 'off') continue;
-      if (r.status !== 'done') break;
-      n++;
-    }
-    return n;
-  }
   function strikes(n){
     var lim = state.daily.limit, dots = '';
     if (lim <= 6) for (var i = 0; i < lim; i++) dots += '<i class="' + (i < n ? 'on' : '') + '"></i>';
@@ -940,11 +929,11 @@
     if (g) return '<div class="tcol" style="' + colorVars(k) + '"><button class="tile saving" data-goalkid="' + k.id + '">' + who +
       '<span class="big" aria-hidden="true">🎁</span><span class="jn">' + esc(g.name || 'My goal') + '</span>' +
       '<span class="bar"><i style="width:' + goalPct(k) + '%"></i></span><span class="cta num">' + R(Math.max(0, totals(k.id).owed)) + ' of ' + R(g.price || 0) + '</span></button></div>';
-    var r = dayRec(today, k.id), j = r || jobFor(k, today), st = r ? r.status : '', n = missed(k.id).length, run = streak(k.id);
-    return '<div class="tcol" style="' + colorVars(k) + '"><button class="tile ' + st + '" data-job="' + k.id + '" aria-pressed="' + (st === 'done') + '">' + who +
-      '<span class="big" aria-hidden="true">' + (st === 'done' ? '✅' : esc(j.icon || guessIcon(j.name))) + '</span><span class="jn">' + esc(j.name) + '</span>' +
-      '<span class="cta">' + (st === 'done' ? 'Done!' : st === 'off' ? 'Day off' : 'Tap when done') + '</span></button>' +
-      '<div class="under">' + (run > 1 ? '<span>🔥 ' + run + ' in a row</span>' : '') +
+    var r = dayRec(today, k.id), j = r || jobFor(k, today), st = r ? r.status : '', n = missed(k.id).length;
+    return '<div class="tcol" style="' + colorVars(k) + '"><button class="tile ' + st + '" data-job="' + k.id + '"' + (st ? ' disabled' : '') + '>' + who +
+      '<span class="big" aria-hidden="true">' + esc(j.icon || guessIcon(j.name)) + '</span><span class="jn">' + esc(j.name) + '</span>' +
+      '<span class="cta">' + (st === 'done' ? '✓ Done' : st === 'off' ? 'Day off' : 'Tap when done') + '</span></button>' +
+      '<div class="under">' + (st === 'done' ? '<button class="link undone" data-undone="' + k.id + '">Mark as not done</button>' : '') +
       (n ? strikes(n) + '<button class="fix" data-fix="' + k.id + '">Clear a missed one</button>' : '') + '</div></div>';
   }
   function renderToday(show){
@@ -955,10 +944,10 @@
     var left = team.filter(function(k, i){ return !recs[i]; });
     var off = recs.some(function(r){ return r && r.status === 'off'; });
     var some = recs.some(function(r){ return r && r.status === 'done'; });
-    $('hello').textContent = !state.daily.jobs.length ? 'No daily jobs yet' : !team.length ? 'Everyone is saving' : left.length === team.length ? (team.length > 1 ? "Today's jobs" : "Today's job") :
-      left.length ? 'Just ' + left.map(function(k){ return k.name; }).join(' and ') + ' to go' : some ? 'All done! 🎉' : 'Day off 😎';
+    $('hello').textContent = !state.daily.jobs.length ? 'No daily chores yet' : !team.length ? 'Everyone is saving' : left.length === team.length ? 'Daily Chores' :
+      left.length ? 'Just ' + left.map(function(k){ return k.name; }).join(' and ') + ' to go' : some ? 'All done' : 'Day off';
     $('hello-sub').textContent = now.toLocaleDateString('en-ZA', { weekday: 'long', day: 'numeric', month: 'long' }) +
-      (state.daily.jobs.length ? '' : '. Add them under Settings, Daily jobs.');
+      (state.daily.jobs.length ? '' : '. Add them under Settings, Daily Chores.');
     $('stops').innerHTML = team.filter(function(k){ return missed(k.id).length >= state.daily.limit; }).map(function(k){
       return '<div class="stop">🚫 ' + esc(k.name) + ': ' + esc(state.daily.warn) + '<span>Clear ' + (missed(k.id).length - state.daily.limit + 1) + ' missed to end this.</span></div>';
     }).join('');
@@ -971,7 +960,7 @@
     $('quiet').hidden = !team.length;
     $('swap').hidden = state.daily.jobs.length < 2 || recs.some(Boolean);
     $('dayoff').hidden = !off && !left.length;
-    $('dayoff').textContent = off ? 'Cancel day off' : '😎 Day off';
+    $('dayoff').textContent = off ? 'Cancel day off' : 'Day off';
     renderWeek(team, today);
   }
 
@@ -1021,27 +1010,20 @@
   });
 
   // ---- tapping a tile
-  function boom(el, color){ var r = el.getBoundingClientRect(); fireworks(r.left + r.width / 2, r.top + r.height / 2, color); }
   function bigBoom(){
     [0, 350, 700, 1050].forEach(function(ms, i){
       setTimeout(function(){ fireworks(innerWidth * [.3, .7, .25, .6][i], innerHeight * [.3, .25, .5, .4][i]); }, ms);
     });
   }
-  function colorOf(k){ return getComputedStyle(document.documentElement).getPropertyValue('--c' + k.color).trim(); }
   $('tiles').addEventListener('click', function(ev){
-    var fix = ev.target.closest('[data-fix]'), gk = ev.target.closest('[data-goalkid]'), b = ev.target.closest('[data-job]');
+    var fix = ev.target.closest('[data-fix]'), gk = ev.target.closest('[data-goalkid]'), b = ev.target.closest('[data-job], [data-undone]');
     if (fix) { openCatch(fix.dataset.fix); return; }
     if (gk) { state.kid = gk.dataset.goalkid; view = 'goals'; save(); render(); scrollTo(0, 0); return; }
     if (!b) return;
     if (shownDay !== dayKey(new Date())) { render(); return; } // midnight passed: show the new day first
-    var k = kidById(b.dataset.job), had = dayRec(shownDay, k.id);
-    if (had) delete state.daily.days[shownDay][k.id]; else setRec(shownDay, k, 'done');
+    var id = b.dataset.job || b.dataset.undone;
+    if (b.dataset.undone) delete state.daily.days[shownDay][id]; else setRec(shownDay, kidById(id), 'done');
     save(); render();
-    if (had) return;
-    var nb = document.querySelector('[data-job="' + k.id + '"]'); nb.classList.add('stamp');
-    var team = kids().filter(isDaily);
-    if (team.length > 1 && team.every(function(x){ return dayRec(shownDay, x.id); })) bigBoom(); else boom(nb, colorOf(k));
-    if (navigator.vibrate) try { navigator.vibrate(15); } catch (x) {}
   });
   $('swap').addEventListener('click', function(){ state.daily.offset++; save(); render(); });
   $('dayoff').addEventListener('click', function(){
@@ -1056,7 +1038,7 @@
     save(); render();
   });
 
-  // ---- clear a missed job with an extra chore
+  // ---- clear a missed chore with an extra chore
   function openCatch(id){
     catchFor = id;
     $('catch-title').textContent = 'What extra chore did ' + kidName(id) + ' do?';
@@ -1074,7 +1056,6 @@
     if (!c || !late.length) return;
     var r = dayRec(late[0], catchFor); r.status = 'madeup'; r.by = c.name;
     closeCatch(); save(); render();
-    var t = document.querySelector('[data-job="' + catchFor + '"]'); if (t) boom(t, colorOf(kidById(catchFor)));
   });
   document.addEventListener('keydown', function(ev){
     if (ev.key !== 'Escape') return;
@@ -1084,13 +1065,13 @@
   document.addEventListener('visibilitychange', function(){ if (!document.hidden) newDayCheck(); });
   setInterval(newDayCheck, 60000);
 
-  // daily jobs in the Edit sheet
+  // daily chores in the Edit sheet
   function renderDailyEdit(){
     var d = state.daily;
     $('daily-on').checked = d.on; $('daily-limit').value = d.limit; $('daily-warn').value = d.warn;
     $('job-list').innerHTML = d.jobs.map(function(j){
       return '<div class="job-row" data-id="' + j.id + '"><input class="field icon" data-f="icon" maxlength="8" value="' + esc(j.icon || guessIcon(j.name)) + '" aria-label="Icon">' +
-        '<input class="field" id="jn-' + j.id + '" data-f="name" value="' + esc(j.name) + '" aria-label="Daily job">' +
+        '<input class="field" id="jn-' + j.id + '" data-f="name" value="' + esc(j.name) + '" aria-label="Daily chore">' +
         '<button class="x" data-jrm="' + j.id + '" aria-label="Remove ' + esc(j.name) + '">×</button></div>';
     }).join('');
   }
@@ -1098,7 +1079,7 @@
   $('daily-limit').addEventListener('input', function(){ var n = parseInt(this.value, 10); if (n >= 1) { state.daily.limit = n; save(); } });
   $('daily-warn').addEventListener('input', function(){ if (this.value.trim()) { state.daily.warn = this.value.trim(); save(); } });
   $('job-add').addEventListener('click', function(){
-    var j = { id: uid(), name: 'New job', icon: '' };
+    var j = { id: uid(), name: 'New chore', icon: '' };
     state.daily.jobs.push(j); save(); renderDailyEdit();
     $('jn-' + j.id).focus(); $('jn-' + j.id).select();
   });
@@ -1220,14 +1201,14 @@
   // ---- fireworks after a chore tap
   var fx = $('fx'), fxc = fx.getContext('2d'), sparks = [], fxRunning = false;
   var calm = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
-  function fireworks(x, y, color){
+  function fireworks(x, y){
     if (calm) return;
     var dpr = window.devicePixelRatio || 1;
     if (fx.width !== innerWidth * dpr || fx.height !== innerHeight * dpr) {
       fx.width = innerWidth * dpr; fx.height = innerHeight * dpr;
     }
     fxc.setTransform(dpr, 0, 0, dpr, 0, 0);
-    var kidColor = color || getComputedStyle(document.body).getPropertyValue('--kid').trim() || '#1d6fd1';
+    var kidColor = getComputedStyle(document.body).getPropertyValue('--kid').trim() || '#1d6fd1';
     var colors = [kidColor, '#ffd166', '#ff5d8f', '#4cd98a', '#7bdff2', '#ffffff'];
     // one burst at the tap, then two smaller ones nearby
     [[x, y, 46, 0], [x - 60, y - 70, 28, 180], [x + 60, y - 50, 28, 320]].forEach(function(b){
@@ -1296,7 +1277,7 @@
     }).join('') || '<p class="hint">None yet. Add one below.</p>';
   }
   var PAGES = [
-    ['daily', '🗓️', 'Daily jobs', function(){ return state.daily.on ? state.daily.jobs.map(function(j){ return j.name; }).join(', ') || 'None yet' : 'Off'; }],
+    ['daily', '🗓️', 'Daily Chores', function(){ return state.daily.on ? state.daily.jobs.map(function(j){ return j.name; }).join(', ') || 'None yet' : 'Off'; }],
     ['chores', '🧹', 'Paid chores', function(){ return state.chores.length + (state.chores.length === 1 ? ' chore' : ' chores'); }],
     ['penalties', '⚠️', 'Penalties', function(){ return state.penalties.length + (state.penalties.length === 1 ? ' penalty' : ' penalties'); }],
     ['goals', '🎁', 'Goals', function(){ return kids().filter(function(k){ return goals()[k.id]; }).map(function(k){ return k.name + ': ' + (goals()[k.id].name || 'goal'); }).join(', ') || 'None right now'; }],
@@ -1384,7 +1365,7 @@
   }
   function goalBought(g){ return g.price > 0 && totals(state.kid).owed >= g.price; }
   $('goal-end').addEventListener('click', function(){
-    var g = goals()[state.kid], next = state.daily.on ? ' Then daily jobs start.' : '';
+    var g = goals()[state.kid], next = state.daily.on ? ' Then daily chores start.' : '';
     $('goal-confirm-text').textContent = (goalBought(g) ? 'Take ' + R(g.price) + ' out of the jar and finish this goal?' : 'End this goal? The money in the jar stays.') + next;
     $('goal-confirm').hidden = false; $('goal-end').hidden = true;
   });
@@ -1553,7 +1534,7 @@
    when the app opens and when it comes back to the front.
    Bump APP_VERSION on every change you push. */
 (function(){
-  var APP_VERSION = 'v3.0';
+  var APP_VERSION = 'v3.1';
   var TRIED_KEY = 'chores-update-tried';
   // Opening the app: reload into the new version by itself.
   // Coming back to it later: show a button, so a reload never interrupts a backup or restore.
