@@ -60,7 +60,8 @@ names the first time it opens). Tap a chore to add its money,
 see what each child is owed, mark payouts, and edit the chore list. Data stays
 on the phone; use Settings, then Backup, to save a copy.
 
-Every child has a daily chore, and they swap turns each day. A missed one
+Every child has a daily chore, and they swap turns each day. Weekends are free unless switched on
+in Settings. A missed one
 shows a red cross until the next chore done clears it. While a child is saving for a
 goal, a daily chore also earns money towards it. Each child also
 has an exercise button, with a count of days this week. **Daily Chores** shows whose

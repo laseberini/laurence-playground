@@ -542,8 +542,9 @@
     </form>
 
     <div class="sec" data-page="daily">
-      <p class="hint">Everyone does one every day, and they swap turns. The money only counts while a child is saving for a goal. Without a goal it is just their chore. A missed day gives a red cross. The next chore clears it.</p>
+      <p class="hint">Everyone does one each day, and they swap turns. The money only counts while a child is saving for a goal. Without a goal it is just their chore. A missed day gives a red cross. The next chore clears it.</p>
       <label class="check"><input type="checkbox" id="daily-on"> Use daily chores</label>
+      <label class="check"><input type="checkbox" id="weekend-off"> No daily chores on weekends</label>
       <div class="sec" id="job-list"></div>
       <button class="btn ghost" type="button" id="job-add">+ Add a daily chore</button>
       <label class="check"><input type="checkbox" id="ex-on"> Show an exercise button for each child</label>
@@ -643,6 +644,13 @@
   // data saved before children could be named belongs to Zac and Adam
   function normalize(s){
     if (!s.daily) s.daily = freshDaily(!Array.isArray(s.kids) || s.kids.some(function(k){ return k.id === 'zac'; }));
+    if (typeof s.daily.weekendOff !== 'boolean') {
+      s.daily.weekendOff = false; setWeekendOff(s.daily, true);
+      // crosses from weekends before this rule don't count
+      Object.keys(s.daily.days).forEach(function(key){
+        if (isWeekend(key)) Object.keys(s.daily.days[key]).forEach(function(kid){ var r = s.daily.days[key][kid]; if (r.status === 'missed') r.status = 'off'; });
+      });
+    }
     if (!s.exercise) s.exercise = { on: true, days: {} }; // days[date][kid] = true
     s.daily.jobs.forEach(function(j){
       if (typeof j.amount === 'number') return;
@@ -893,8 +901,21 @@
     state.log = state.log.filter(function(e){ return !(e.kid === k.id && e.day === key); });
   }
   function dayPay(key, kid){ return state.log.filter(function(e){ return e.kid === kid && e.day === key; })[0]; }
+  function isWeekend(key){ var d = keyDate(key).getDay(); return d === 0 || d === 6; }
+  function resting(key){ return state.daily.weekendOff && isWeekend(key); }
+  // counts chore days, so turns carry on from Friday to Monday (day 4 was a Monday)
+  function turnNumber(key, weekendOff){
+    var n = dayNumber(key) - 4;
+    return weekendOff ? Math.floor(n / 7) * 5 + Math.min(n % 7, 5) : n;
+  }
+  // switching keeps whose turn it is on the next chore day
+  function setWeekendOff(daily, off){
+    var key = dayKey(new Date()); while (isWeekend(key)) key = nextDay(key);
+    daily.offset += turnNumber(key, daily.weekendOff) - turnNumber(key, off);
+    daily.weekendOff = off;
+  }
   function jobFor(k, key){
-    var jobs = state.daily.jobs, n = dayNumber(key) + kids().indexOf(k) + state.daily.offset;
+    var jobs = state.daily.jobs, n = turnNumber(key, state.daily.weekendOff) + kids().indexOf(k) + state.daily.offset;
     return jobs[((n % jobs.length) + jobs.length) % jobs.length];
   }
   function missed(kid){
@@ -909,7 +930,7 @@
       if (from[k.id] >= today) return;
       // app not opened for over a week (holiday, lost phone): don't pile up misses
       var away = dayNumber(today) - dayNumber(from[k.id]) > 7;
-      for (var d = from[k.id]; d < today; d = nextDay(d)) if (!dayRec(d, k.id)) setRec(d, k, away ? 'off' : 'missed');
+      for (var d = from[k.id]; d < today; d = nextDay(d)) if (!dayRec(d, k.id) && !resting(d)) setRec(d, k, away ? 'off' : 'missed');
       from[k.id] = today; changed = true;
     });
     if (changed) save();
@@ -959,12 +980,13 @@
   function tile(k, today){
     var g = goals()[k.id];
     var who = '<span class="who"><span class="av" id="tav-' + k.id + '"></span>' + esc(k.name) + '</span>';
-    var r = dayRec(today, k.id), j = r || jobFor(k, today), st = r ? r.status : '', n = missed(k.id).length;
+    var r = dayRec(today, k.id), j = r || jobFor(k, today), rest = !r && resting(today), st = r ? r.status : rest ? 'off' : '', n = missed(k.id).length;
+    if (rest) j = { name: 'Weekend', icon: '🛋️' };
     var paid = dayPay(today, k.id), pay = paid ? paid.amount : g && !st ? j.amount : 0;
     return '<div class="tcol" style="' + colorVars(k) + '"><button class="tile ' + st + '" data-job="' + k.id + '"' + (st ? ' disabled' : '') + '>' + who +
       '<span class="big" aria-hidden="true">' + esc(j.icon || guessIcon(j.name)) + '</span><span class="jn">' + esc(j.name) + '</span>' +
       (pay ? '<span class="worth num">+' + R(pay) + '</span>' : '') +
-      '<span class="cta">' + (st === 'done' ? '✓ Done' : st === 'off' ? 'Day off' : 'Tap when done') + '</span></button>' +
+      '<span class="cta">' + (st === 'done' ? '✓ Done' : rest ? 'No chore' : st === 'off' ? 'Day off' : 'Tap when done') + '</span></button>' +
       '<div class="under">' + (n ? '<div class="crosses" role="img" aria-label="Missed a chore">✗</div>' : '') + (g ? '<button class="togoal" data-goalkid="' + k.id + '"><span>🎁 ' + esc(g.name || 'My goal') + '</span><span class="bar"><i style="width:' + goalPct(k) + '%"></i></span><span class="num">' + R(Math.max(0, totals(k.id).owed)) + ' of ' + R(g.price || 0) + '</span></button>' : '') + (st === 'done' ? '<button class="link undone" data-undone="' + k.id + '">Mark as not done</button>' : '') + '</div>' + exButton(k, today) + '</div>';
   }
   function renderToday(show){
@@ -973,9 +995,9 @@
     if (!show) return;
     var team = kids().filter(isDaily), recs = team.map(function(k){ return dayRec(today, k.id); });
     var left = team.filter(function(k, i){ return !recs[i]; });
-    var off = recs.some(function(r){ return r && r.status === 'off'; });
+    var rest = resting(today), off = recs.some(function(r){ return r && r.status === 'off'; });
     var some = recs.some(function(r){ return r && r.status === 'done'; });
-    $('hello').textContent = !state.daily.jobs.length ? 'No daily chores yet' : left.length === team.length ? 'Daily Chores' :
+    $('hello').textContent = !state.daily.jobs.length ? 'No daily chores yet' : rest ? 'No chores today' : left.length === team.length ? 'Daily Chores' :
       left.length ? 'Just ' + left.map(function(k){ return k.name; }).join(' and ') + ' to go' : some ? 'All done' : 'Day off';
     $('hello-sub').textContent = now.toLocaleDateString('en-ZA', { weekday: 'long', day: 'numeric', month: 'long' }) +
       (state.daily.jobs.length ? '' : '. Add them under Settings, Daily Chores.');
@@ -984,8 +1006,8 @@
     team.forEach(function(k){ paintAvatar($('tav-' + k.id), k); });
 
     $('quiet').hidden = !team.length;
-    $('swap').hidden = state.daily.jobs.length < 2 || recs.some(Boolean);
-    $('dayoff').hidden = !off && !left.length;
+    $('swap').hidden = rest || state.daily.jobs.length < 2 || recs.some(Boolean);
+    $('dayoff').hidden = rest || !off && !left.length;
     $('dayoff').textContent = off ? 'Cancel day off' : 'Day off';
     renderWeek(team, today);
   }
@@ -1003,9 +1025,9 @@
     $('grid').innerHTML = '<span></span>' + week.map(function(x, i){ return '<span class="dh' + (x === today ? ' now' : '') + '">' + 'MTWTFSS'[i] + '</span>'; }).join('') +
       team.map(function(k){
         return '<span class="av" id="wav-' + k.id + '" style="' + colorVars(k) + '"></span>' + week.map(function(x){
-          var r = dayRec(x, k.id), id = k.id + '|' + x;
-          return '<button class="cell ' + (r ? r.status : x === today ? 'now' : '') + '" style="' + colorVars(k) + '" data-cell="' + id + '" aria-expanded="' + (picked === id) + '"' +
-            (r || x === today ? '' : ' disabled') + ' aria-label="' + esc(k.name) + ', ' + dayLabel(keyDate(x).getTime()) + (r ? ', ' + SAYS[r.status] : '') + '">' + (r ? MARK[r.status] : '') + '</button>';
+          var r = dayRec(x, k.id), id = k.id + '|' + x, rest = !r && resting(x);
+          return '<button class="cell ' + (r ? r.status : x === today && !rest ? 'now' : '') + '" style="' + colorVars(k) + '" data-cell="' + id + '" aria-expanded="' + (picked === id) + '"' +
+            (r || (x === today && !rest) ? '' : ' disabled') + ' aria-label="' + esc(k.name) + ', ' + dayLabel(keyDate(x).getTime()) + (r ? ', ' + SAYS[r.status] : rest ? ', no chore' : '') + '">' + (r ? MARK[r.status] : rest ? '–' : '') + '</button>';
         }).join('');
       }).join('') + (!ex ? '' : '<span class="gl">🏃 Exercise</span>' + team.map(function(k){
         return '<span class="av" id="xav-' + k.id + '" style="' + colorVars(k) + '"></span>' + week.map(function(x){
@@ -1089,7 +1111,7 @@
   // daily chores in the Edit sheet
   function renderDailyEdit(){
     var d = state.daily;
-    $('daily-on').checked = d.on; $('ex-on').checked = state.exercise.on;
+    $('daily-on').checked = d.on; $('weekend-off').checked = d.weekendOff; $('ex-on').checked = state.exercise.on;
     $('job-list').innerHTML = d.jobs.map(function(j){
       return '<div class="job-row" data-id="' + j.id + '"><input class="field icon" data-f="icon" maxlength="8" value="' + esc(j.icon || guessIcon(j.name)) + '" aria-label="Icon">' +
         '<input class="field" id="jn-' + j.id + '" data-f="name" value="' + esc(j.name) + '" aria-label="Daily chore">' +
@@ -1097,6 +1119,7 @@
         '<button class="x" data-jrm="' + j.id + '" aria-label="Remove ' + esc(j.name) + '">×</button></div>';
     }).join('');
   }
+  $('weekend-off').addEventListener('change', function(){ setWeekendOff(state.daily, this.checked); picked = null; save(); render(); });
   $('ex-on').addEventListener('change', function(){ state.exercise.on = this.checked; picked = null; save(); render(); });
   $('daily-on').addEventListener('change', function(){ state.daily.on = this.checked; save(); render(); });
   $('job-add').addEventListener('click', function(){
@@ -1557,7 +1580,7 @@
    when the app opens and when it comes back to the front.
    Bump APP_VERSION on every change you push. */
 (function(){
-  var APP_VERSION = 'v3.5';
+  var APP_VERSION = 'v3.6';
   var TRIED_KEY = 'chores-update-tried';
   // Opening the app: reload into the new version by itself.
   // Coming back to it later: show a button, so a reload never interrupts a backup or restore.
