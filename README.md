@@ -62,7 +62,8 @@ on the phone; use Settings, then Backup, to save a copy.
 
 A child with a savings goal earns money towards it. A child without one gets
 unpaid daily jobs that swap every day; missed jobs add up until they are
-cleared by doing an extra chore.
+cleared by doing an extra chore. **Today** shows whose job is whose, **Goals**
+shows the money.
 
 **Live:** https://laseberini.github.io/laurence-playground/chores/
 
