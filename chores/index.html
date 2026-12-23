@@ -251,14 +251,9 @@
   .togoal .bar{ height: 10px; width: 100%; background: var(--kcs); }
   .togoal .bar i{ background: var(--kc); }
   .under{ min-height: 24px; display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; text-align: center; }
-  .strikes{ display: flex; gap: 5px; align-items: center; color: var(--danger); }
-  .strikes i{ width: 13px; height: 13px; border-radius: 50%; border: 2px solid var(--danger); }
-  .strikes i.on{ background: var(--danger); }
-  .fix{ border: 0; border-radius: 12px; background: var(--danger-soft); color: var(--danger); font-weight: 700; font-size: 14px; padding: 10px 12px; min-height: 44px; width: 100%; }
+  .crosses{ color: var(--danger); font-size: 30px; font-weight: 800; line-height: 1; letter-spacing: 4px; padding: 4px 0; }
   .quiet{ display: flex; justify-content: center; gap: 4px 20px; flex-wrap: wrap; align-items: center; }
   .quiet .link{ min-height: 44px; }
-  .stop{ background: var(--danger-soft); color: var(--danger); border-radius: 18px; padding: 14px 16px; font-weight: 700; }
-  .stop span{ display: block; font-weight: 500; font-size: 14px; }
 
   /* Week chart */
   .week-nav{ display: flex; align-items: center; }
@@ -275,7 +270,7 @@
   .cell[aria-expanded="true"]{ border: 2px solid var(--ink); }
   .cell:disabled{ cursor: default; opacity: .5; }
   .pick{ border-top: 1px solid var(--line); padding-top: 12px; display: flex; flex-direction: column; gap: 10px; }
-  .pick .opts{ display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .pick .opts{ display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; }
   .pick .opts button{ border: 1px solid var(--line); background: none; border-radius: 14px; min-height: 46px; font-weight: 600; }
   .pick .opts button[aria-pressed="true"]{ background: var(--ink); color: var(--bg); }
 
@@ -380,7 +375,6 @@
 
   <div id="today-view" class="sec" style="gap:20px" hidden>
     <header class="hello"><h1 id="hello"></h1><p id="hello-sub"></p></header>
-    <div id="stops" class="sec" aria-live="polite" hidden></div>
     <div class="tiles" id="tiles"></div>
     <div class="quiet" id="quiet">
       <button class="link" id="swap">⇄ Swap turns</button>
@@ -500,17 +494,6 @@
   </form>
 </div>
 
-<div class="sheet-back" id="catch-back" hidden>
-  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="catch-title">
-    <div class="sec-head">
-      <h2 id="catch-title"></h2>
-      <button class="btn ghost" id="catch-close">Close</button>
-    </div>
-    <p class="hint">Tap the extra chore. It clears one missed chore, with no money.</p>
-    <div class="chores" id="catch"></div>
-  </div>
-</div>
-
 <div class="sheet-back" id="sheet" hidden>
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
     <div class="sec">
@@ -554,14 +537,10 @@
     </form>
 
     <div class="sec" data-page="daily">
-      <p class="hint">Everyone does one every day, and they swap turns. The money only counts while a child is saving for a goal. Without a goal it is just their chore.</p>
+      <p class="hint">Everyone does one every day, and they swap turns. The money only counts while a child is saving for a goal. Without a goal it is just their chore. A missed day gives a red cross, and each chore done after that clears one.</p>
       <label class="check"><input type="checkbox" id="daily-on"> Use daily chores</label>
       <div class="sec" id="job-list"></div>
       <button class="btn ghost" type="button" id="job-add">+ Add a daily chore</button>
-      <label class="lbl">Missed chores before the warning shows
-        <input class="field num" id="daily-limit" type="number" inputmode="numeric" min="1" step="1"></label>
-      <label class="lbl">What the warning says
-        <input class="field" id="daily-warn"></label>
     </div>
 
     <div class="sec" data-page="family">
@@ -647,10 +626,10 @@
   }
   // daily chores: everyone, every day. With a goal, a done one also earns money (a log entry with .day)
   // days[date][kid] = { name, icon, amount, status, by }
-  // status: done | missed | off | madeup (missed, then cleared by an extra chore)
+  // status: done | missed | off | madeup (missed, then cleared by a later chore: .by its name, .via where from)
   function freshDaily(on){
     return {
-      on: on, limit: 3, warn: 'No TV or treats', offset: 0, days: {},
+      on: on, offset: 0, days: {},
       from: {}, // per child: first day not yet checked for a miss
       jobs: [{ id: uid(), name: 'Wash dishes', icon: '🍽️' }, { id: uid(), name: 'Open curtains', icon: '🪟' }]
     };
@@ -881,14 +860,27 @@
     clearRec(key, k);
     if (!state.daily.days[key]) state.daily.days[key] = {};
     state.daily.days[key][k.id] = { name: j.name, icon: j.icon, amount: j.amount, status: status };
+    if (status === 'done' && key === dayKey(new Date())) clearCross(k.id, j.name, 'day:' + key);
     if (status === 'done' && goals()[k.id] && j.amount > 0) state.log.push({
       id: uid(), kid: k.id, type: 'chore', choreId: 'daily:' + j.name, day: key, name: j.name, icon: j.icon || guessIcon(j.name), amount: j.amount,
       ts: key === dayKey(new Date()) ? Date.now() : keyDate(key).getTime() + 43200000 // a fixed past day counts on that day
     });
   }
+  // doing a chore clears the oldest red cross; taking that chore back returns it
+  function clearCross(kid, name, via){
+    var late = missed(kid); if (!late.length) return;
+    var r = dayRec(late[0], kid); r.status = 'madeup'; r.by = name; r.via = via;
+  }
+  function returnCross(kid, via){
+    Object.keys(state.daily.days).forEach(function(d){
+      var r = dayRec(d, kid);
+      if (r && r.via === via) { r.status = 'missed'; delete r.by; delete r.via; }
+    });
+  }
   // forget a day, and take back what it earned
   function clearRec(key, k){
     if (state.daily.days[key]) delete state.daily.days[key][k.id];
+    returnCross(k.id, 'day:' + key);
     state.log = state.log.filter(function(e){ return !(e.kid === k.id && e.day === key); });
   }
   function dayPay(key, kid){ return state.log.filter(function(e){ return e.kid === kid && e.day === key; })[0]; }
@@ -919,7 +911,7 @@
   }
   function goalPct(k){ var g = goals()[k.id]; return g && g.price > 0 ? Math.min(100, Math.max(0, totals(k.id).owed / g.price * 100)) : 0; }
 
-  var view = null, shownDay = null, logTab = 'totals', weekBack = 0, picked = null, catchFor = null; // view: null = the one that fits
+  var view = null, shownDay = null, logTab = 'totals', weekBack = 0, picked = null; // view: null = the one that fits
   $('views').addEventListener('click', function(ev){
     var b = ev.target.closest('[data-view]'); if (!b) return;
     view = b.dataset.view; weekBack = 0; picked = null; render(); scrollTo(0, 0);
@@ -937,10 +929,8 @@
     save(); render(); scrollTo(0, 0);
   });
 
-  function strikes(n){
-    var lim = state.daily.limit, dots = '';
-    if (lim <= 6) for (var i = 0; i < lim; i++) dots += '<i class="' + (i < n ? 'on' : '') + '"></i>';
-    return '<div class="strikes">' + dots + '<span>' + n + ' missed</span></div>';
+  function crosses(n){
+    return '<div class="crosses" role="img" aria-label="' + n + ' missed">' + (n > 5 ? '✗ ' + n : new Array(n + 1).join('✗')) + '</div>';
   }
   function tile(k, today){
     var g = goals()[k.id];
@@ -951,8 +941,7 @@
       '<span class="big" aria-hidden="true">' + esc(j.icon || guessIcon(j.name)) + '</span><span class="jn">' + esc(j.name) + '</span>' +
       (pay ? '<span class="worth num">+' + R(pay) + '</span>' : '') +
       '<span class="cta">' + (st === 'done' ? '✓ Done' : st === 'off' ? 'Day off' : 'Tap when done') + '</span></button>' +
-      '<div class="under">' + (g ? '<button class="togoal" data-goalkid="' + k.id + '"><span>🎁 ' + esc(g.name || 'My goal') + '</span><span class="bar"><i style="width:' + goalPct(k) + '%"></i></span><span class="num">' + R(Math.max(0, totals(k.id).owed)) + ' of ' + R(g.price || 0) + '</span></button>' : '') + (st === 'done' ? '<button class="link undone" data-undone="' + k.id + '">Mark as not done</button>' : '') +
-      (n ? strikes(n) + '<button class="fix" data-fix="' + k.id + '">Clear a missed one</button>' : '') + '</div></div>';
+      '<div class="under">' + (n ? crosses(n) : '') + (g ? '<button class="togoal" data-goalkid="' + k.id + '"><span>🎁 ' + esc(g.name || 'My goal') + '</span><span class="bar"><i style="width:' + goalPct(k) + '%"></i></span><span class="num">' + R(Math.max(0, totals(k.id).owed)) + ' of ' + R(g.price || 0) + '</span></button>' : '') + (st === 'done' ? '<button class="link undone" data-undone="' + k.id + '">Mark as not done</button>' : '') + '</div></div>';
   }
   function renderToday(show){
     var today = shownDay = dayKey(new Date()), now = keyDate(today);
@@ -966,10 +955,6 @@
       left.length ? 'Just ' + left.map(function(k){ return k.name; }).join(' and ') + ' to go' : some ? 'All done' : 'Day off';
     $('hello-sub').textContent = now.toLocaleDateString('en-ZA', { weekday: 'long', day: 'numeric', month: 'long' }) +
       (state.daily.jobs.length ? '' : '. Add them under Settings, Daily Chores.');
-    $('stops').innerHTML = team.filter(function(k){ return missed(k.id).length >= state.daily.limit; }).map(function(k){
-      return '<div class="stop">🚫 ' + esc(k.name) + ': ' + esc(state.daily.warn) + '<span>Clear ' + (missed(k.id).length - state.daily.limit + 1) + ' missed to end this.</span></div>';
-    }).join('');
-    $('stops').hidden = !$('stops').innerHTML;
     $('tiles').classList.toggle('one', team.length === 1);
     $('tiles').innerHTML = team.map(function(k){ return tile(k, today); }).join('');
     team.forEach(function(k){ paintAvatar($('tav-' + k.id), k); });
@@ -983,7 +968,7 @@
 
   // ---- week chart: tap a square to fix it
   var MARK = { done: '✓', missed: '✗', off: '–', madeup: '✓' };
-  var SAYS = { done: 'done', missed: 'missed', off: 'day off', madeup: 'caught up' };
+  var SAYS = { done: 'done', missed: 'missed', off: 'day off', madeup: 'cleared' };
   function renderWeek(team, today){
     $('week').hidden = !team.length;
     if (!team.length) return;
@@ -1006,6 +991,7 @@
     if ($('pick').hidden) return;
     var r = dayRec(pk[1], k.id), j = r || jobFor(k, pk[1]), st = r ? r.status : '';
     var opts = [['done', '✓ Done'], pk[1] === today ? ['', 'Not yet'] : ['missed', '✗ Missed'], ['off', 'Day off']];
+    if (st === 'missed' || st === 'madeup') opts.push(['madeup', 'Cleared']);
     $('pick').innerHTML = '<div><b>' + esc(k.name) + ', ' + dayLabel(keyDate(pk[1]).getTime()) + '</b><br><span class="hint">' + esc(j.icon || guessIcon(j.name)) + ' ' + esc(j.name) +
       (r && r.by ? '. Cleared by ' + esc(r.by) + '.' : '') + '</span></div><div class="opts">' + opts.map(function(o){
         return '<button data-set="' + o[0] + '" aria-pressed="' + (o[0] === st) + '">' + o[1] + '</button>';
@@ -1033,8 +1019,7 @@
     });
   }
   $('tiles').addEventListener('click', function(ev){
-    var fix = ev.target.closest('[data-fix]'), gk = ev.target.closest('[data-goalkid]'), b = ev.target.closest('[data-job], [data-undone]');
-    if (fix) { openCatch(fix.dataset.fix); return; }
+    var gk = ev.target.closest('[data-goalkid]'), b = ev.target.closest('[data-job], [data-undone]');
     if (gk) { state.kid = gk.dataset.goalkid; view = 'goals'; save(); render(); scrollTo(0, 0); return; }
     if (!b) return;
     if (shownDay !== dayKey(new Date())) { render(); return; } // midnight passed: show the new day first
@@ -1055,28 +1040,9 @@
     save(); render();
   });
 
-  // ---- clear a missed chore with an extra chore
-  function openCatch(id){
-    catchFor = id;
-    $('catch-title').textContent = 'What extra chore did ' + kidName(id) + ' do?';
-    $('catch').innerHTML = state.chores.map(function(c){
-      return '<button class="chore" data-id="' + c.id + '"><span class="ci" aria-hidden="true">' + esc(iconOf(c)) + '</span><span class="cn">' + esc(c.name) + '</span></button>';
-    }).join('') || '<div class="empty" style="grid-column:1/-1">Add some under Settings, Paid chores.</div>';
-    $('catch-back').hidden = false; document.body.classList.add('locked'); $('catch-close').focus();
-  }
-  function closeCatch(){ $('catch-back').hidden = true; document.body.classList.remove('locked'); }
-  $('catch-close').addEventListener('click', closeCatch);
-  $('catch-back').addEventListener('click', function(ev){ if (ev.target === $('catch-back')) closeCatch(); });
-  $('catch').addEventListener('click', function(ev){
-    var b = ev.target.closest('.chore'); if (!b) return;
-    var c = state.chores.filter(function(x){ return x.id === b.dataset.id; })[0], late = missed(catchFor);
-    if (!c || !late.length) return;
-    var r = dayRec(late[0], catchFor); r.status = 'madeup'; r.by = c.name;
-    closeCatch(); save(); render();
-  });
   document.addEventListener('keydown', function(ev){
     if (ev.key !== 'Escape') return;
-    if (!$('catch-back').hidden) closeCatch(); else if (!$('sheet').hidden) closeSheet();
+    if (!$('sheet').hidden) closeSheet();
   });
   function newDayCheck(){ if (shownDay && shownDay !== dayKey(new Date())) render(); }
   document.addEventListener('visibilitychange', function(){ if (!document.hidden) newDayCheck(); });
@@ -1085,7 +1051,7 @@
   // daily chores in the Edit sheet
   function renderDailyEdit(){
     var d = state.daily;
-    $('daily-on').checked = d.on; $('daily-limit').value = d.limit; $('daily-warn').value = d.warn;
+    $('daily-on').checked = d.on;
     $('job-list').innerHTML = d.jobs.map(function(j){
       return '<div class="job-row" data-id="' + j.id + '"><input class="field icon" data-f="icon" maxlength="8" value="' + esc(j.icon || guessIcon(j.name)) + '" aria-label="Icon">' +
         '<input class="field" id="jn-' + j.id + '" data-f="name" value="' + esc(j.name) + '" aria-label="Daily chore">' +
@@ -1094,8 +1060,6 @@
     }).join('');
   }
   $('daily-on').addEventListener('change', function(){ state.daily.on = this.checked; save(); render(); });
-  $('daily-limit').addEventListener('input', function(){ var n = parseInt(this.value, 10); if (n >= 1) { state.daily.limit = n; save(); } });
-  $('daily-warn').addEventListener('input', function(){ if (this.value.trim()) { state.daily.warn = this.value.trim(); save(); } });
   $('job-add').addEventListener('click', function(){
     var j = { id: uid(), name: 'New chore', icon: '', amount: 0 };
     state.daily.jobs.push(j); save(); renderDailyEdit();
@@ -1190,7 +1154,7 @@
     var c = state.chores.filter(function(x){ return x.id === btn.dataset.id; })[0]; if (!c) return;
     var e = { id: uid(), kid: state.kid, type: 'chore', choreId: c.id, name: c.name, icon: iconOf(c), amount: c.amount, ts: Date.now() };
     var g = goals()[state.kid], before = totals(state.kid).owed;
-    state.log.push(e);
+    state.log.push(e); clearCross(e.kid, e.name, e.id);
     save(); render();
     document.querySelector('.kid[aria-pressed="true"]').classList.add('bump');
     if (g && g.price > 0 && before < g.price && before + c.amount >= g.price) {
@@ -1274,6 +1238,7 @@
     if (del) {
       del.outerHTML = '<span class="sure"><button class="btn danger" data-yes="' + del.dataset.del + '">Delete</button><button class="btn ghost" data-no>Keep</button></span>';
     } else if (yes) {
+      returnCross(state.kid, yes.dataset.yes);
       state.log = state.log.filter(function(e){ return e.id !== yes.dataset.yes; });
       save(); render();
     } else if (no) { render(); }
@@ -1552,7 +1517,7 @@
    when the app opens and when it comes back to the front.
    Bump APP_VERSION on every change you push. */
 (function(){
-  var APP_VERSION = 'v3.2';
+  var APP_VERSION = 'v3.3';
   var TRIED_KEY = 'chores-update-tried';
   // Opening the app: reload into the new version by itself.
   // Coming back to it later: show a button, so a reload never interrupts a backup or restore.
