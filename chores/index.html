@@ -231,8 +231,8 @@
   }
   .tile:active:not(:disabled){ transform: scale(.96); }
   .tile:disabled{ cursor: default; opacity: 1; }
-  .undone{ min-height: 44px; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; }
-  @supports (grid-template-rows: subgrid){ .tcol{ display: grid; grid-row: span 2; grid-template-rows: subgrid; row-gap: 8px; } .tiles{ row-gap: 8px; } }
+  .undone{ min-height: 44px; font-size: 14px; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; }
+  @supports (grid-template-rows: subgrid){ .tcol{ display: grid; grid-row: span 3; grid-template-rows: subgrid; row-gap: 8px; } .tiles{ row-gap: 8px; } }
   .tile .who{ display: flex; align-items: center; gap: 8px; max-width: 100%; font: 600 19px/1.1 var(--display); overflow-wrap: anywhere; }
   .tile .av{ --kid: var(--kc); --kid-soft: var(--surface); width: 40px; height: 40px; }
   .tile .big{ font-size: 62px; line-height: 1.1; }
@@ -251,6 +251,11 @@
   .togoal .bar{ height: 10px; width: 100%; background: var(--kcs); }
   .togoal .bar i{ background: var(--kc); }
   .under{ min-height: 24px; display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; text-align: center; }
+  .exwrap{ display: flex; flex-direction: column; align-items: center; }
+  .ex{ width: 100%; min-height: 64px; border: 2px solid var(--kc); border-radius: 18px; background: var(--surface); color: var(--ink); padding: 10px 8px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font: 600 17px/1.2 var(--display); }
+  .ex small{ font: 500 13px/1.3 var(--body); color: var(--muted); }
+  .ex:disabled{ background: var(--kcs); opacity: 1; cursor: default; }
+  .grid .gl{ grid-column: 1 / -1; font-size: 13px; font-weight: 600; color: var(--muted); padding-top: 6px; }
   .crosses{ color: var(--danger); font-size: 36px; font-weight: 800; line-height: 1; padding: 4px 0; }
   .quiet{ display: flex; justify-content: center; gap: 4px 20px; flex-wrap: wrap; align-items: center; }
   .quiet .link{ min-height: 44px; }
@@ -541,6 +546,7 @@
       <label class="check"><input type="checkbox" id="daily-on"> Use daily chores</label>
       <div class="sec" id="job-list"></div>
       <button class="btn ghost" type="button" id="job-add">+ Add a daily chore</button>
+      <label class="check"><input type="checkbox" id="ex-on"> Show an exercise button for each child</label>
     </div>
 
     <div class="sec" data-page="family">
@@ -637,6 +643,7 @@
   // data saved before children could be named belongs to Zac and Adam
   function normalize(s){
     if (!s.daily) s.daily = freshDaily(!Array.isArray(s.kids) || s.kids.some(function(k){ return k.id === 'zac'; }));
+    if (!s.exercise) s.exercise = { on: true, days: {} }; // days[date][kid] = true
     s.daily.jobs.forEach(function(j){
       if (typeof j.amount === 'number') return;
       var icon = guessIcon(j.name), same = icon === '⭐' ? null : (s.chores || []).filter(function(c){ return guessIcon(c.name) === icon; })[0];
@@ -931,6 +938,24 @@
     save(); render(); scrollTo(0, 0);
   });
 
+  // ---- exercise: a tick a day, no money and no crosses
+  function exercised(key, kid){ return !!(state.exercise.days[key] || {})[kid]; }
+  function setExercise(key, kid, on){
+    var d = state.exercise.days[key] || (state.exercise.days[key] = {});
+    if (on) d[kid] = true; else delete d[kid];
+  }
+  function weekOf(key, back){
+    var d = keyDate(key), week = []; d.setDate(d.getDate() - (d.getDay() + 6) % 7 - 7 * back);
+    for (var i = 0; i < 7; i++) { week.push(dayKey(d)); d.setDate(d.getDate() + 1); }
+    return week;
+  }
+  function exButton(k, today){
+    if (!state.exercise.on) return '';
+    var done = exercised(today, k.id), n = weekOf(today, 0).filter(function(x){ return exercised(x, k.id); }).length;
+    return '<div class="exwrap"><button class="ex" data-ex="' + k.id + '"' + (done ? ' disabled' : '') + '><span>' + (done ? '✓ Exercised' : '🏃 Exercise') + '</span>' +
+      '<small class="num">' + (n ? n + (n === 1 ? ' day' : ' days') + ' this week' : 'Tap when done') + '</small></button>' +
+      (done ? '<button class="link undone" data-exundo="' + k.id + '">Undo exercise</button>' : '') + '</div>';
+  }
   function tile(k, today){
     var g = goals()[k.id];
     var who = '<span class="who"><span class="av" id="tav-' + k.id + '"></span>' + esc(k.name) + '</span>';
@@ -940,7 +965,7 @@
       '<span class="big" aria-hidden="true">' + esc(j.icon || guessIcon(j.name)) + '</span><span class="jn">' + esc(j.name) + '</span>' +
       (pay ? '<span class="worth num">+' + R(pay) + '</span>' : '') +
       '<span class="cta">' + (st === 'done' ? '✓ Done' : st === 'off' ? 'Day off' : 'Tap when done') + '</span></button>' +
-      '<div class="under">' + (n ? '<div class="crosses" role="img" aria-label="Missed a chore">✗</div>' : '') + (g ? '<button class="togoal" data-goalkid="' + k.id + '"><span>🎁 ' + esc(g.name || 'My goal') + '</span><span class="bar"><i style="width:' + goalPct(k) + '%"></i></span><span class="num">' + R(Math.max(0, totals(k.id).owed)) + ' of ' + R(g.price || 0) + '</span></button>' : '') + (st === 'done' ? '<button class="link undone" data-undone="' + k.id + '">Mark as not done</button>' : '') + '</div></div>';
+      '<div class="under">' + (n ? '<div class="crosses" role="img" aria-label="Missed a chore">✗</div>' : '') + (g ? '<button class="togoal" data-goalkid="' + k.id + '"><span>🎁 ' + esc(g.name || 'My goal') + '</span><span class="bar"><i style="width:' + goalPct(k) + '%"></i></span><span class="num">' + R(Math.max(0, totals(k.id).owed)) + ' of ' + R(g.price || 0) + '</span></button>' : '') + (st === 'done' ? '<button class="link undone" data-undone="' + k.id + '">Mark as not done</button>' : '') + '</div>' + exButton(k, today) + '</div>';
   }
   function renderToday(show){
     var today = shownDay = dayKey(new Date()), now = keyDate(today);
@@ -971,9 +996,8 @@
   function renderWeek(team, today){
     $('week').hidden = !team.length;
     if (!team.length) return;
-    var d = keyDate(today); d.setDate(d.getDate() - (d.getDay() + 6) % 7 - 7 * weekBack);
-    var week = []; for (var i = 0; i < 7; i++) { week.push(dayKey(d)); d.setDate(d.getDate() + 1); }
-    var first = Object.keys(state.daily.days).filter(function(x){ return team.some(function(k){ return dayRec(x, k.id); }); }).sort()[0] || today;
+    var week = weekOf(today, weekBack), ex = state.exercise.on;
+    var first = Object.keys(state.daily.days).concat(Object.keys(state.exercise.days)).filter(function(x){ return team.some(function(k){ return dayRec(x, k.id) || exercised(x, k.id); }); }).sort()[0] || today;
     $('week-title').textContent = weekBack === 0 ? 'This week' : weekBack === 1 ? 'Last week' : keyDate(week[0]).toLocaleDateString('en-ZA', { day: 'numeric', month: 'short' }) + ' week';
     $('week-prev').disabled = first >= week[0]; $('week-next').disabled = weekBack === 0;
     $('grid').innerHTML = '<span></span>' + week.map(function(x, i){ return '<span class="dh' + (x === today ? ' now' : '') + '">' + 'MTWTFSS'[i] + '</span>'; }).join('') +
@@ -983,11 +1007,23 @@
           return '<button class="cell ' + (r ? r.status : x === today ? 'now' : '') + '" style="' + colorVars(k) + '" data-cell="' + id + '" aria-expanded="' + (picked === id) + '"' +
             (r || x === today ? '' : ' disabled') + ' aria-label="' + esc(k.name) + ', ' + dayLabel(keyDate(x).getTime()) + (r ? ', ' + SAYS[r.status] : '') + '">' + (r ? MARK[r.status] : '') + '</button>';
         }).join('');
-      }).join('');
-    team.forEach(function(k){ paintAvatar($('wav-' + k.id), k); });
+      }).join('') + (!ex ? '' : '<span class="gl">🏃 Exercise</span>' + team.map(function(k){
+        return '<span class="av" id="xav-' + k.id + '" style="' + colorVars(k) + '"></span>' + week.map(function(x){
+          var on = exercised(x, k.id), id = k.id + '|' + x + '|ex';
+          return '<button class="cell ' + (on ? 'done' : x === today ? 'now' : '') + '" style="' + colorVars(k) + '" data-cell="' + id + '" aria-expanded="' + (picked === id) + '"' +
+            (x > today ? ' disabled' : '') + ' aria-label="' + esc(k.name) + ' exercise, ' + dayLabel(keyDate(x).getTime()) + (on ? ', done' : '') + '">' + (on ? '✓' : '') + '</button>';
+        }).join('');
+      }).join(''));
+    team.forEach(function(k){ paintAvatar($('wav-' + k.id), k); if (ex) paintAvatar($('xav-' + k.id), k); });
     var pk = picked && picked.split('|'), k = pk && kidById(pk[0]);
     $('pick').hidden = !k || week.indexOf(pk[1]) < 0;
     if ($('pick').hidden) return;
+    if (pk[2]) {
+      var did = exercised(pk[1], k.id);
+      $('pick').innerHTML = '<div><b>' + esc(k.name) + ', ' + dayLabel(keyDate(pk[1]).getTime()) + '</b><br><span class="hint">🏃 Exercise</span></div><div class="opts">' +
+        '<button data-set="yes" aria-pressed="' + did + '">✓ Done</button><button data-set="no" aria-pressed="' + !did + '">Not done</button></div>';
+      return;
+    }
     var r = dayRec(pk[1], k.id), j = r || jobFor(k, pk[1]), st = r ? r.status : '';
     var opts = [['done', '✓ Done'], pk[1] === today ? ['', 'Not yet'] : ['missed', '✗ Missed'], ['off', 'Day off']];
     if (st === 'missed' || st === 'madeup') opts.push(['madeup', 'Cleared']);
@@ -1005,7 +1041,8 @@
   $('pick').addEventListener('click', function(ev){
     var b = ev.target.closest('[data-set]'); if (!b || !picked) return;
     var a = picked.split('|'), k = kidById(a[0]), st = b.dataset.set;
-    if (st === 'madeup') clearCross(k.id);
+    if (a[2]) setExercise(a[1], k.id, st === 'yes');
+    else if (st === 'madeup') clearCross(k.id);
     else if (st) setRec(a[1], k, st);
     else if (a[1] !== dayKey(new Date())) { picked = null; render(); return; }
     else clearRec(a[1], k);
@@ -1019,12 +1056,13 @@
     });
   }
   $('tiles').addEventListener('click', function(ev){
-    var gk = ev.target.closest('[data-goalkid]'), b = ev.target.closest('[data-job], [data-undone]');
+    var gk = ev.target.closest('[data-goalkid]'), b = ev.target.closest('[data-job], [data-undone], [data-ex], [data-exundo]');
     if (gk) { state.kid = gk.dataset.goalkid; view = 'goals'; save(); render(); scrollTo(0, 0); return; }
     if (!b) return;
     if (shownDay !== dayKey(new Date())) { render(); return; } // midnight passed: show the new day first
-    var id = b.dataset.job || b.dataset.undone;
-    if (b.dataset.undone) clearRec(shownDay, kidById(id)); else setRec(shownDay, kidById(id), 'done');
+    var id = b.dataset.job || b.dataset.undone, x = b.dataset.ex || b.dataset.exundo;
+    if (x) setExercise(shownDay, x, !!b.dataset.ex);
+    else if (b.dataset.undone) clearRec(shownDay, kidById(id)); else setRec(shownDay, kidById(id), 'done');
     save(); render();
   });
   $('swap').addEventListener('click', function(){ state.daily.offset++; save(); render(); });
@@ -1051,7 +1089,7 @@
   // daily chores in the Edit sheet
   function renderDailyEdit(){
     var d = state.daily;
-    $('daily-on').checked = d.on;
+    $('daily-on').checked = d.on; $('ex-on').checked = state.exercise.on;
     $('job-list').innerHTML = d.jobs.map(function(j){
       return '<div class="job-row" data-id="' + j.id + '"><input class="field icon" data-f="icon" maxlength="8" value="' + esc(j.icon || guessIcon(j.name)) + '" aria-label="Icon">' +
         '<input class="field" id="jn-' + j.id + '" data-f="name" value="' + esc(j.name) + '" aria-label="Daily chore">' +
@@ -1059,6 +1097,7 @@
         '<button class="x" data-jrm="' + j.id + '" aria-label="Remove ' + esc(j.name) + '">×</button></div>';
     }).join('');
   }
+  $('ex-on').addEventListener('change', function(){ state.exercise.on = this.checked; picked = null; save(); render(); });
   $('daily-on').addEventListener('change', function(){ state.daily.on = this.checked; save(); render(); });
   $('job-add').addEventListener('click', function(){
     var j = { id: uid(), name: 'New chore', icon: '', amount: 0 };
@@ -1143,6 +1182,7 @@
       if (state.goals) delete state.goals[id];
       if (state.photos) delete state.photos[id];
       delete state.daily.from[id];
+      Object.keys(state.exercise.days).forEach(function(d){ delete state.exercise.days[d][id]; });
       Object.keys(state.daily.days).forEach(function(d){ delete state.daily.days[d][id]; });
       save(); renderChildren(); renderGoals(); renderPhotos(); render();
     }
@@ -1517,7 +1557,7 @@
    when the app opens and when it comes back to the front.
    Bump APP_VERSION on every change you push. */
 (function(){
-  var APP_VERSION = 'v3.4';
+  var APP_VERSION = 'v3.5';
   var TRIED_KEY = 'chores-update-tried';
   // Opening the app: reload into the new version by itself.
   // Coming back to it later: show a button, so a reload never interrupts a backup or restore.
