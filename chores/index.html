@@ -265,6 +265,18 @@
     padding: 20px 16px calc(env(safe-area-inset-bottom, 0px) + 24px);
     display: flex; flex-direction: column; gap: 18px;
   }
+  .menu{ display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--line); border-radius: 18px; overflow: hidden; }
+  .menu button{
+    display: flex; align-items: center; gap: 12px; width: 100%; text-align: left;
+    border: 0; border-top: 1px solid var(--line); background: none; padding: 14px;
+  }
+  .menu button:first-child{ border-top: 0; }
+  .menu .mi{ font-size: 24px; line-height: 1; width: 30px; text-align: center; flex: none; }
+  .menu .mt{ flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .menu .mt b{ font-weight: 600; }
+  .menu .mt span{ font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .menu .go{ color: var(--muted); font-size: 20px; }
+  .settings-btn{ align-self: center; }
   .edit-row{ display: grid; grid-template-columns: 52px 1fr 84px 40px; gap: 8px; align-items: center; }
   .field{
     width: 100%; min-width: 0; border: 1px solid var(--line); border-radius: 12px;
@@ -301,7 +313,7 @@
   <section class="today" id="paused" hidden>
     <h2 id="paused-title"></h2>
     <p class="hint" id="paused-text"></p>
-    <button class="btn ghost" data-edit>Edit daily jobs</button>
+    <button class="btn ghost" data-edit="daily">Edit daily jobs</button>
   </section>
 
   <form class="today" id="new-goal" autocomplete="off" hidden>
@@ -317,7 +329,7 @@
   <section class="today" id="today" hidden>
     <div class="sec-head">
       <h2>Today's jobs</h2>
-      <button class="link" data-edit>Edit</button>
+      <button class="link" data-edit="daily">Edit</button>
     </div>
     <div id="stops" class="sec" aria-live="polite"></div>
     <div id="jobs" class="sec"></div>
@@ -364,7 +376,10 @@
   </section>
 
   <section class="goal" id="goal" hidden aria-live="polite">
-    <div class="eyebrow">Saving up for</div>
+    <div class="sec-head">
+      <div class="eyebrow">Saving up for</div>
+      <button class="link" data-edit="goals">Edit</button>
+    </div>
     <button class="goal-pic" id="goal-pic" aria-label="Choose a picture of the goal"></button>
     <div class="goal-top">
       <h2 class="goal-name" id="goal-name"></h2>
@@ -390,14 +405,17 @@
   <section class="sec" id="chores-sec">
     <div class="sec-head">
       <h2>Done a chore?</h2>
-      <button class="link" data-edit>Edit</button>
+      <button class="link" data-edit="chores">Edit</button>
     </div>
     <p class="hint">Tap it to add the money to <span class="kidname"></span>'s jar.</p>
     <div class="chores" id="chores"></div>
   </section>
 
   <section class="sec" id="pens-sec">
-    <h2>Penalty?</h2>
+    <div class="sec-head">
+      <h2>Penalty?</h2>
+      <button class="link" data-edit="penalties">Edit</button>
+    </div>
     <p class="hint">Tap it to take the money off <span class="kidname"></span>'s jar.</p>
     <div class="chores" id="pens"></div>
   </section>
@@ -418,6 +436,8 @@
     <button class="btn ghost more" id="more" hidden>Show more</button>
   </section>
 
+  <button class="btn ghost settings-btn" data-edit="menu">⚙️ Settings</button>
+
 </div>
 
 <canvas id="fx" aria-hidden="true" style="position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:40"></canvas>
@@ -425,7 +445,7 @@
 <div class="sheet-back" id="setup" hidden>
   <form class="sheet" id="setup-form" role="dialog" aria-modal="true" aria-labelledby="setup-title" autocomplete="off">
     <h2 id="setup-title">Who's doing chores?</h2>
-    <p class="hint">Type your children's names. You can change them later under Edit.</p>
+    <p class="hint">Type your children's names. You can change them later under Settings.</p>
     <div id="setup-list" class="sec"></div>
     <button class="btn ghost" type="button" id="setup-more">+ Add another child</button>
     <button class="btn" type="submit">Start</button>
@@ -434,17 +454,22 @@
 
 <div class="sheet-back" id="sheet" hidden>
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
-    <div class="sec-head">
-      <h2 id="sheet-title">Edit</h2>
-      <button class="btn" id="edit-close">Done</button>
+    <div class="sec">
+      <div class="sec-head">
+        <button class="link" id="sheet-back-btn">‹ All settings</button>
+        <button class="btn" id="edit-close" style="margin-left:auto">Done</button>
+      </div>
+      <h2 id="sheet-title">Settings</h2>
     </div>
 
-    <div class="sec">
+    <div class="menu" id="menu" data-page="menu"></div>
+
+    <div class="sec" data-page="chores">
       <p class="hint">Change an icon, name or amount and it saves straight away. Past history keeps the old amount. Tap an icon box and pick any emoji from your keyboard.</p>
       <div class="sec" id="edit-list" data-kind="chores"></div>
     </div>
 
-    <form class="sec" id="add-form" data-kind="chores" autocomplete="off">
+    <form class="sec" id="add-form" data-page="chores" data-kind="chores" autocomplete="off">
       <h2>Add a chore</h2>
       <div class="edit-row">
         <input class="field icon" id="add-icon" placeholder="?" maxlength="8" aria-label="Icon (optional emoji)">
@@ -454,13 +479,12 @@
       </div>
     </form>
 
-    <div class="sec">
-      <h2>Penalties</h2>
-      <p class="hint">Money taken off the jar. Change or remove them here.</p>
+    <div class="sec" data-page="penalties">
+      <p class="hint">Money taken off the jar while a child is saving for a goal.</p>
       <div class="sec" id="pen-edit-list" data-kind="penalties"></div>
     </div>
 
-    <form class="sec" id="pen-add-form" data-kind="penalties" autocomplete="off">
+    <form class="sec" id="pen-add-form" data-page="penalties" data-kind="penalties" autocomplete="off">
       <h2>Add a penalty</h2>
       <div class="edit-row">
         <input class="field icon" id="pen-add-icon" placeholder="?" maxlength="8" aria-label="Icon (optional emoji)">
@@ -470,8 +494,7 @@
       </div>
     </form>
 
-    <div class="sec">
-      <h2>Daily jobs</h2>
+    <div class="sec" data-page="daily">
       <p class="hint">For any child without a savings goal. The jobs swap between the children every day, and are not paid.</p>
       <label class="check"><input type="checkbox" id="daily-on"> Use daily jobs when there's no goal</label>
       <div class="sec" id="job-list"></div>
@@ -482,27 +505,26 @@
         <input class="field" id="daily-warn"></label>
     </div>
 
-    <div class="sec">
-      <h2>Children</h2>
+    <div class="sec" data-page="family">
+      <h2>Names</h2>
       <div id="child-list" class="sec"></div>
     </div>
 
-    <div class="sec">
-      <h2>Savings goals</h2>
+    <div class="sec" data-page="goals">
       <p class="hint">Something each child is saving for. Progress uses the money in their jar, so hold off on paying out until it's reached.</p>
       <div id="goal-list" class="sec"></div>
       <input type="file" id="goal-file" accept="image/*" hidden>
     </div>
 
-    <div class="sec">
+    <div class="sec" data-page="family">
       <h2>Photos</h2>
       <p class="hint">Pick a photo for each child's tab. Photos stay on this phone only.</p>
       <div id="photo-list" class="sec"></div>
       <input type="file" id="photo-file" accept="image/*" hidden>
+      <p class="msg" id="photo-msg"></p>
     </div>
 
-    <div class="sec" id="backup-sec">
-      <h2>Backup</h2>
+    <div class="sec" id="backup-sec" data-page="backup">
       <p class="hint">Everything is saved on this phone only. Save a backup file and keep it in Google Drive, iCloud, Files or a WhatsApp chat to yourself. If you lose the phone or clear the browser, restore from that file.</p>
       <div class="pay">
         <button class="btn" id="bk-save">Save backup</button>
@@ -1116,8 +1138,29 @@
         '<button class="x" data-rm="' + c.id + '" aria-label="Remove ' + esc(c.name) + '">×</button></div>';
     }).join('') || '<p class="hint">None yet. Add one below.</p>';
   }
-  function openSheet(){ renderDailyEdit(); renderChildren(); renderEdit(); renderGoals(); renderPhotos(); $('bk-msg').textContent = ''; $('sheet').hidden = false; }
-  document.querySelectorAll('[data-edit]').forEach(function(b){ b.addEventListener('click', openSheet); });
+  var PAGES = [
+    ['daily', '🗓️', 'Daily jobs', function(){ return state.daily.on ? state.daily.jobs.map(function(j){ return j.name; }).join(', ') || 'None yet' : 'Off'; }],
+    ['chores', '🧹', 'Paid chores', function(){ return state.chores.length + (state.chores.length === 1 ? ' chore' : ' chores'); }],
+    ['penalties', '⚠️', 'Penalties', function(){ return state.penalties.length + (state.penalties.length === 1 ? ' penalty' : ' penalties'); }],
+    ['goals', '🎁', 'Goals', function(){ return kids().filter(function(k){ return goals()[k.id]; }).map(function(k){ return k.name + ': ' + (goals()[k.id].name || 'goal'); }).join(', ') || 'None right now'; }],
+    ['family', '👦', 'Children and photos', function(){ return kids().map(function(k){ return k.name; }).join(', '); }],
+    ['backup', '💾', 'Backup', function(){ return state.lastBackup ? 'Last one: ' + dayLabel(state.lastBackup) : 'No backup yet'; }]
+  ];
+  function showPage(page){
+    var title = 'Settings';
+    PAGES.forEach(function(x){ if (x[0] === page) title = x[2]; });
+    $('sheet-title').textContent = title;
+    $('sheet-back-btn').hidden = page === 'menu';
+    $('menu').innerHTML = PAGES.map(function(x){
+      return '<button data-go="' + x[0] + '"><span class="mi" aria-hidden="true">' + x[1] + '</span><span class="mt"><b>' + x[2] + '</b><span>' + esc(x[3]()) + '</span></span><span class="go" aria-hidden="true">›</span></button>';
+    }).join('');
+    document.querySelectorAll('[data-page]').forEach(function(el){ el.hidden = el.dataset.page !== page; });
+    document.querySelector('#sheet .sheet').scrollTop = 0;
+  }
+  $('menu').addEventListener('click', function(ev){ var b = ev.target.closest('[data-go]'); if (b) showPage(b.dataset.go); });
+  $('sheet-back-btn').addEventListener('click', function(){ showPage('menu'); });
+  function openSheet(page){ $('photo-msg').textContent = ''; showPage(page); renderDailyEdit(); renderChildren(); renderEdit(); renderGoals(); renderPhotos(); $('bk-msg').textContent = ''; $('sheet').hidden = false; }
+  document.querySelectorAll('[data-edit]').forEach(function(b){ b.addEventListener('click', function(){ openSheet(b.dataset.edit); }); });
   function closeSheet(){ $('sheet').hidden = true; render(); }
   $('edit-close').addEventListener('click', closeSheet);
   $('sheet').addEventListener('click', function(ev){ if (ev.target === $('sheet')) closeSheet(); });
@@ -1271,7 +1314,7 @@
       photos()[kid] = c.toDataURL('image/jpeg', 0.85);
       save(); renderPhotos(); render();
     };
-    img.onerror = function(){ URL.revokeObjectURL(url); $('bk-msg').textContent = 'That photo could not be opened. Try another one.'; };
+    img.onerror = function(){ URL.revokeObjectURL(url); $('photo-msg').textContent = 'That photo could not be opened. Try another one.'; };
     img.src = url;
   });
 
@@ -1346,7 +1389,7 @@
    when the app opens and when it comes back to the front.
    Bump APP_VERSION on every change you push. */
 (function(){
-  var APP_VERSION = 'v2.1';
+  var APP_VERSION = 'v2.2';
   var TRIED_KEY = 'chores-update-tried';
   // Opening the app: reload into the new version by itself.
   // Coming back to it later: show a button, so a reload never interrupts a backup or restore.
