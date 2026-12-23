@@ -60,10 +60,10 @@ names the first time it opens). Tap a chore to add its money,
 see what each child is owed, mark payouts, and edit the chore list. Data stays
 on the phone; use Settings, then Backup, to save a copy.
 
-A child with a savings goal earns money towards it. A child without one gets
-unpaid daily chores that swap every day; missed chores add up until they are
-cleared by doing an extra chore. **Daily Chores** shows whose turn it is, **Goals**
-shows the money.
+Every child has a daily chore, and they swap turns each day. Missed ones add up
+until they are cleared by doing an extra chore. While a child is saving for a
+goal, a daily chore also earns money towards it. **Daily Chores** shows whose
+turn it is, **Goals** shows the money.
 
 **Live:** https://laseberini.github.io/laurence-playground/chores/
 

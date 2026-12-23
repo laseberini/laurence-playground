@@ -244,12 +244,12 @@
   .tile.done{ background: var(--kc); color: var(--on-tile); }
   .tile.done .cta{ background: transparent; }
   .tile.off{ border-style: dashed; border-color: var(--line); background: var(--surface); color: var(--muted); }
-  .tile.off .cta, .tile.saving .cta{ background: transparent; color: inherit; }
+  .tile.off .cta{ background: transparent; color: inherit; }
   .tile.off .big{ filter: grayscale(1); opacity: .6; }
-  .tile.saving{ background: var(--surface); }
-  .tile.saving .av{ --kid-soft: var(--kcs); }
-  .tile.saving .bar{ width: 100%; height: 12px; background: var(--kcs); }
-  .tile.saving .bar i{ background: var(--kc); }
+  .tile .worth{ font-weight: 700; margin-top: -4px; }
+  .togoal{ width: 100%; border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 14px; padding: 10px; display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+  .togoal .bar{ height: 10px; width: 100%; background: var(--kcs); }
+  .togoal .bar i{ background: var(--kc); }
   .under{ min-height: 24px; display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; text-align: center; }
   .strikes{ display: flex; gap: 5px; align-items: center; color: var(--danger); }
   .strikes i{ width: 13px; height: 13px; border-radius: 50%; border: 2px solid var(--danger); }
@@ -286,7 +286,7 @@
   .sheet{ animation: up .22s ease-out; }
   @keyframes up{ from{ transform: translateY(40px); opacity: .4 } }
   body.locked{ overflow: hidden; }
-  .job-row{ display: grid; grid-template-columns: 52px 1fr 40px; gap: 8px; align-items: center; }
+  .job-row{ display: grid; grid-template-columns: 52px 1fr 84px 40px; gap: 8px; align-items: center; }
   .check{ display: flex; gap: 10px; align-items: center; font-weight: 600; }
   .check input{ width: 22px; height: 22px; flex: none; accent-color: var(--kid); }
   .lbl .field{ font-size: 16px; }
@@ -398,7 +398,7 @@
 
   <form class="card" id="new-goal" autocomplete="off" hidden>
     <h2>Start a goal for <span class="kidname"></span></h2>
-    <p class="hint">Paid chores come back, and <span class="kidname"></span>'s daily chores pause until the goal is finished.</p>
+    <p class="hint">Paid chores come back, and <span class="kidname"></span>'s daily chores earn money towards it too.</p>
     <label class="lbl">What is it?
       <input class="field" id="ng-name" placeholder="e.g. LEGO U-Wing" required></label>
     <label class="lbl">What does it cost?
@@ -554,8 +554,8 @@
     </form>
 
     <div class="sec" data-page="daily">
-      <p class="hint">For any child without a savings goal. The chores swap between the children every day, and are not paid. Changes here start with today's chore.</p>
-      <label class="check"><input type="checkbox" id="daily-on"> Use daily chores when there's no goal</label>
+      <p class="hint">Everyone does one every day, and they swap turns. The money only counts while a child is saving for a goal. Without a goal it is just their chore.</p>
+      <label class="check"><input type="checkbox" id="daily-on"> Use daily chores</label>
       <div class="sec" id="job-list"></div>
       <button class="btn ghost" type="button" id="job-add">+ Add a daily chore</button>
       <label class="lbl">Missed chores before the warning shows
@@ -633,7 +633,7 @@
   function uid(){ return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
 
   function fresh(){
-    return {
+    return normalize({
       kids: [], // { id, name, color } — asked for on first open
       kid: null,
       chores: DEFAULT_CHORES.map(function(c){ return { id: uid(), name: c[0], amount: c[1] }; }),
@@ -643,9 +643,10 @@
       penalties: [],
       daily: freshDaily(false),
       seeded: { zac: true, adam: true, setTable: true, poolLeaves: true, penalties: true }
-    };
+    });
   }
-  // daily chores, for a child without a goal. days[date][kid] = { name, icon, status, by }
+  // daily chores: everyone, every day. With a goal, a done one also earns money (a log entry with .day)
+  // days[date][kid] = { name, icon, amount, status, by }
   // status: done | missed | off | madeup (missed, then cleared by an extra chore)
   function freshDaily(on){
     return {
@@ -657,6 +658,11 @@
   // data saved before children could be named belongs to Zac and Adam
   function normalize(s){
     if (!s.daily) s.daily = freshDaily(!Array.isArray(s.kids) || s.kids.some(function(k){ return k.id === 'zac'; }));
+    s.daily.jobs.forEach(function(j){
+      if (typeof j.amount === 'number') return;
+      var icon = guessIcon(j.name), same = icon === '⭐' ? null : (s.chores || []).filter(function(c){ return guessIcon(c.name) === icon; })[0];
+      j.amount = same ? same.amount : 0;
+    });
     if (!Array.isArray(s.penalties)) s.penalties = [];
     if (!Array.isArray(s.kids)) s.kids = [{ id: 'zac', name: 'Zac', color: 0 }, { id: 'adam', name: 'Adam', color: 1 }];
     return s;
@@ -851,7 +857,7 @@
         var isPay = e.type === 'payout', minus = isPay || e.type === 'penalty';
         html += '<div class="row' + (isPay ? ' payout' : '') + (e.type === 'penalty' ? ' penalty' : '') + '" data-id="' + e.id + '">' +
           '<span class="ri" aria-hidden="true">' + (isPay ? '💰' : esc(e.icon || guessIcon(e.name))) + '</span>' +
-          '<div class="what"><div>' + (isPay ? (e.goal ? 'Bought ' + esc(e.goal) : 'Paid out') : esc(e.name)) + '</div><div class="when num">' + timeLabel(e.ts) + '</div></div>' +
+          '<div class="what"><div>' + (isPay ? (e.goal ? 'Bought ' + esc(e.goal) : 'Paid out') : esc(e.name)) + '</div><div class="when num">' + (e.day ? 'Daily chore' : timeLabel(e.ts)) + '</div></div>' +
           '<span class="amt num">' + (minus ? '−' : '+') + R(e.amount) + '</span>' +
           '<button class="del" data-del="' + e.id + '" aria-label="Delete ' + (isPay ? 'payout' : esc(e.name)) + '">Delete</button></div>';
       });
@@ -862,7 +868,7 @@
   }
 
   // ---- daily chores
-  function isDaily(k){ return state.daily.on && state.daily.jobs.length > 0 && !goals()[k.id]; }
+  function isDaily(k){ return state.daily.on && state.daily.jobs.length > 0; }
   function dayKey(d){ return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
   function keyDate(key){ var a = key.split('-'); return new Date(+a[0], a[1] - 1, +a[2]); }
   function nextDay(key){ var d = keyDate(key); d.setDate(d.getDate() + 1); return dayKey(d); }
@@ -870,9 +876,22 @@
   function dayRec(key, kid){ return (state.daily.days[key] || {})[kid]; }
   function setRec(key, k, status){
     var r = dayRec(key, k.id), j = r || jobFor(k, key);
+    if (r && r.status === status) return;
+    if (typeof j.amount !== 'number') j = { name: j.name, icon: j.icon, amount: (state.daily.jobs.filter(function(x){ return x.name === j.name; })[0] || {}).amount || 0 };
+    clearRec(key, k);
     if (!state.daily.days[key]) state.daily.days[key] = {};
-    state.daily.days[key][k.id] = { name: j.name, icon: j.icon, status: status };
+    state.daily.days[key][k.id] = { name: j.name, icon: j.icon, amount: j.amount, status: status };
+    if (status === 'done' && goals()[k.id] && j.amount > 0) state.log.push({
+      id: uid(), kid: k.id, type: 'chore', choreId: 'daily:' + j.name, day: key, name: j.name, icon: j.icon || guessIcon(j.name), amount: j.amount,
+      ts: key === dayKey(new Date()) ? Date.now() : keyDate(key).getTime() + 43200000 // a fixed past day counts on that day
+    });
   }
+  // forget a day, and take back what it earned
+  function clearRec(key, k){
+    if (state.daily.days[key]) delete state.daily.days[key][k.id];
+    state.log = state.log.filter(function(e){ return !(e.kid === k.id && e.day === key); });
+  }
+  function dayPay(key, kid){ return state.log.filter(function(e){ return e.kid === kid && e.day === key; })[0]; }
   function jobFor(k, key){
     var jobs = state.daily.jobs, n = dayNumber(key) + kids().indexOf(k) + state.daily.offset;
     return jobs[((n % jobs.length) + jobs.length) % jobs.length];
@@ -926,14 +945,13 @@
   function tile(k, today){
     var g = goals()[k.id];
     var who = '<span class="who"><span class="av" id="tav-' + k.id + '"></span>' + esc(k.name) + '</span>';
-    if (g) return '<div class="tcol" style="' + colorVars(k) + '"><button class="tile saving" data-goalkid="' + k.id + '">' + who +
-      '<span class="big" aria-hidden="true">🎁</span><span class="jn">' + esc(g.name || 'My goal') + '</span>' +
-      '<span class="bar"><i style="width:' + goalPct(k) + '%"></i></span><span class="cta num">' + R(Math.max(0, totals(k.id).owed)) + ' of ' + R(g.price || 0) + '</span></button></div>';
     var r = dayRec(today, k.id), j = r || jobFor(k, today), st = r ? r.status : '', n = missed(k.id).length;
+    var paid = dayPay(today, k.id), pay = paid ? paid.amount : g && !st ? j.amount : 0;
     return '<div class="tcol" style="' + colorVars(k) + '"><button class="tile ' + st + '" data-job="' + k.id + '"' + (st ? ' disabled' : '') + '>' + who +
       '<span class="big" aria-hidden="true">' + esc(j.icon || guessIcon(j.name)) + '</span><span class="jn">' + esc(j.name) + '</span>' +
+      (pay ? '<span class="worth num">+' + R(pay) + '</span>' : '') +
       '<span class="cta">' + (st === 'done' ? '✓ Done' : st === 'off' ? 'Day off' : 'Tap when done') + '</span></button>' +
-      '<div class="under">' + (st === 'done' ? '<button class="link undone" data-undone="' + k.id + '">Mark as not done</button>' : '') +
+      '<div class="under">' + (g ? '<button class="togoal" data-goalkid="' + k.id + '"><span>🎁 ' + esc(g.name || 'My goal') + '</span><span class="bar"><i style="width:' + goalPct(k) + '%"></i></span><span class="num">' + R(Math.max(0, totals(k.id).owed)) + ' of ' + R(g.price || 0) + '</span></button>' : '') + (st === 'done' ? '<button class="link undone" data-undone="' + k.id + '">Mark as not done</button>' : '') +
       (n ? strikes(n) + '<button class="fix" data-fix="' + k.id + '">Clear a missed one</button>' : '') + '</div></div>';
   }
   function renderToday(show){
@@ -944,7 +962,7 @@
     var left = team.filter(function(k, i){ return !recs[i]; });
     var off = recs.some(function(r){ return r && r.status === 'off'; });
     var some = recs.some(function(r){ return r && r.status === 'done'; });
-    $('hello').textContent = !state.daily.jobs.length ? 'No daily chores yet' : !team.length ? 'Everyone is saving' : left.length === team.length ? 'Daily Chores' :
+    $('hello').textContent = !state.daily.jobs.length ? 'No daily chores yet' : left.length === team.length ? 'Daily Chores' :
       left.length ? 'Just ' + left.map(function(k){ return k.name; }).join(' and ') + ' to go' : some ? 'All done' : 'Day off';
     $('hello-sub').textContent = now.toLocaleDateString('en-ZA', { weekday: 'long', day: 'numeric', month: 'long' }) +
       (state.daily.jobs.length ? '' : '. Add them under Settings, Daily Chores.');
@@ -952,10 +970,9 @@
       return '<div class="stop">🚫 ' + esc(k.name) + ': ' + esc(state.daily.warn) + '<span>Clear ' + (missed(k.id).length - state.daily.limit + 1) + ' missed to end this.</span></div>';
     }).join('');
     $('stops').hidden = !$('stops').innerHTML;
-    var shown = kids().filter(function(k){ return isDaily(k) || goals()[k.id]; });
-    $('tiles').classList.toggle('one', shown.length === 1);
-    $('tiles').innerHTML = shown.map(function(k){ return tile(k, today); }).join('');
-    shown.forEach(function(k){ paintAvatar($('tav-' + k.id), k); });
+    $('tiles').classList.toggle('one', team.length === 1);
+    $('tiles').innerHTML = team.map(function(k){ return tile(k, today); }).join('');
+    team.forEach(function(k){ paintAvatar($('tav-' + k.id), k); });
 
     $('quiet').hidden = !team.length;
     $('swap').hidden = state.daily.jobs.length < 2 || recs.some(Boolean);
@@ -1005,7 +1022,7 @@
     var a = picked.split('|'), k = kidById(a[0]), st = b.dataset.set;
     if (st) setRec(a[1], k, st);
     else if (a[1] !== dayKey(new Date())) { picked = null; render(); return; }
-    else if (dayRec(a[1], k.id)) delete state.daily.days[a[1]][k.id];
+    else clearRec(a[1], k);
     picked = null; save(); render();
   });
 
@@ -1022,7 +1039,7 @@
     if (!b) return;
     if (shownDay !== dayKey(new Date())) { render(); return; } // midnight passed: show the new day first
     var id = b.dataset.job || b.dataset.undone;
-    if (b.dataset.undone) delete state.daily.days[shownDay][id]; else setRec(shownDay, kidById(id), 'done');
+    if (b.dataset.undone) clearRec(shownDay, kidById(id)); else setRec(shownDay, kidById(id), 'done');
     save(); render();
   });
   $('swap').addEventListener('click', function(){ state.daily.offset++; save(); render(); });
@@ -1032,7 +1049,7 @@
     var undo = team.some(function(k){ var r = dayRec(shownDay, k.id); return r && r.status === 'off'; });
     team.forEach(function(k){
       var r = dayRec(shownDay, k.id);
-      if (undo) { if (r && r.status === 'off') delete state.daily.days[shownDay][k.id]; }
+      if (undo) { if (r && r.status === 'off') clearRec(shownDay, k); }
       else if (!r) setRec(shownDay, k, 'off');
     });
     save(); render();
@@ -1072,6 +1089,7 @@
     $('job-list').innerHTML = d.jobs.map(function(j){
       return '<div class="job-row" data-id="' + j.id + '"><input class="field icon" data-f="icon" maxlength="8" value="' + esc(j.icon || guessIcon(j.name)) + '" aria-label="Icon">' +
         '<input class="field" id="jn-' + j.id + '" data-f="name" value="' + esc(j.name) + '" aria-label="Daily chore">' +
+        '<div class="money"><input class="field num" data-f="amount" type="number" inputmode="decimal" min="0" step="1" value="' + (j.amount || 0) + '" aria-label="Amount in rand"></div>' +
         '<button class="x" data-jrm="' + j.id + '" aria-label="Remove ' + esc(j.name) + '">×</button></div>';
     }).join('');
   }
@@ -1079,14 +1097,14 @@
   $('daily-limit').addEventListener('input', function(){ var n = parseInt(this.value, 10); if (n >= 1) { state.daily.limit = n; save(); } });
   $('daily-warn').addEventListener('input', function(){ if (this.value.trim()) { state.daily.warn = this.value.trim(); save(); } });
   $('job-add').addEventListener('click', function(){
-    var j = { id: uid(), name: 'New chore', icon: '' };
+    var j = { id: uid(), name: 'New chore', icon: '', amount: 0 };
     state.daily.jobs.push(j); save(); renderDailyEdit();
     $('jn-' + j.id).focus(); $('jn-' + j.id).select();
   });
   $('job-list').addEventListener('input', function(ev){
     var row = ev.target.closest('[data-id]'), v = ev.target.value.trim();
     var j = state.daily.jobs.filter(function(x){ return x.id === row.dataset.id; })[0]; if (!j) return;
-    if (ev.target.dataset.f === 'icon') j.icon = v; else if (v) j.name = v;
+    if (ev.target.dataset.f === 'icon') j.icon = v; else if (ev.target.dataset.f === 'amount') j.amount = Math.max(0, parseFloat(v) || 0); else if (v) j.name = v;
     save();
   });
   $('job-list').addEventListener('click', function(ev){
@@ -1365,7 +1383,7 @@
   }
   function goalBought(g){ return g.price > 0 && totals(state.kid).owed >= g.price; }
   $('goal-end').addEventListener('click', function(){
-    var g = goals()[state.kid], next = state.daily.on ? ' Then daily chores start.' : '';
+    var g = goals()[state.kid], next = state.daily.on ? '' : '';
     $('goal-confirm-text').textContent = (goalBought(g) ? 'Take ' + R(g.price) + ' out of the jar and finish this goal?' : 'End this goal? The money in the jar stays.') + next;
     $('goal-confirm').hidden = false; $('goal-end').hidden = true;
   });
@@ -1373,7 +1391,7 @@
   $('goal-yes').addEventListener('click', function(){
     var g = goals()[state.kid]; if (!g) return;
     if (goalBought(g)) state.log.push({ id: uid(), kid: state.kid, type: 'payout', name: 'Paid out', goal: g.name || 'the goal', amount: g.price, ts: Date.now() });
-    delete goals()[state.kid]; view = 'today';
+    delete goals()[state.kid]; view = 'goals';
     $('goal-confirm').hidden = true; $('goal-end').hidden = false;
     save(); render(); scrollTo(0, 0);
   });
@@ -1534,7 +1552,7 @@
    when the app opens and when it comes back to the front.
    Bump APP_VERSION on every change you push. */
 (function(){
-  var APP_VERSION = 'v3.1';
+  var APP_VERSION = 'v3.2';
   var TRIED_KEY = 'chores-update-tried';
   // Opening the app: reload into the new version by itself.
   // Coming back to it later: show a button, so a reload never interrupts a backup or restore.
