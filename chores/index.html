@@ -202,6 +202,11 @@
   .row.penalty .amt{ color: var(--danger); }
   @keyframes pop{ 0%{ background: var(--kid); color:#fff } 100%{ background: var(--surface) } }
 
+  /* Goal | Daily jobs tabs */
+  .views{ display: grid; grid-template-columns: 1fr 1fr; gap: 4px; background: var(--kid-soft); border-radius: 16px; padding: 4px; }
+  .views button{ border: 0; background: none; border-radius: 13px; padding: 11px 8px; font: 600 16px/1.2 var(--display); color: var(--muted); }
+  .views button[aria-pressed="true"]{ background: var(--surface); color: var(--kid); box-shadow: 0 2px 8px -4px rgba(0,0,0,.4); }
+
   /* Daily jobs */
   .today{ background: var(--surface); border: 1px solid var(--line); border-radius: 24px; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
   .job{
@@ -287,6 +292,27 @@
     <span id="nudge-text">No backup yet.</span>
     <button class="btn" id="nudge-btn">Back up now</button>
   </div>
+
+  <div class="views" id="views" role="group" aria-label="Goal or daily jobs" hidden>
+    <button data-view="goal">🎁 Goal</button>
+    <button data-view="daily">🗓️ Daily jobs</button>
+  </div>
+
+  <section class="today" id="paused" hidden>
+    <h2 id="paused-title"></h2>
+    <p class="hint" id="paused-text"></p>
+    <button class="btn ghost" data-edit>Edit daily jobs</button>
+  </section>
+
+  <form class="today" id="new-goal" autocomplete="off" hidden>
+    <h2>Start a goal for <span class="kidname"></span></h2>
+    <p class="hint">Paid chores come back, and <span class="kidname"></span>'s daily jobs pause until the goal is finished.</p>
+    <label class="lbl">What is it?
+      <input class="field" id="ng-name" placeholder="e.g. LEGO U-Wing" required></label>
+    <label class="lbl">What does it cost?
+      <span class="money"><input class="field num" id="ng-price" type="number" inputmode="decimal" min="1" step="any" placeholder="500" required></span></label>
+    <button class="btn" type="submit">Start goal</button>
+  </form>
 
   <section class="today" id="today" hidden>
     <div class="sec-head">
@@ -668,11 +694,21 @@
     $('pay-amt').textContent = R(t.owed);
     renderGoal(kid, t.owed);
     renderNudge();
-    renderDaily(cur);
+    // the tab only changes what is shown; having a goal or not decides which one counts
     var daily = isDaily(cur), hasLog = state.log.some(function(e){ return e.kid === kid; });
-    $('jar').hidden = daily && t.owed === 0;
-    $('chores-sec').hidden = $('pens-sec').hidden = daily;
-    $('totals-sec').hidden = $('history-sec').hidden = daily && !hasLog;
+    var onDaily = state.daily.on && (view ? view === 'daily' : daily);
+    $('views').hidden = !state.daily.on;
+    document.querySelectorAll('[data-view]').forEach(function(b){ b.setAttribute('aria-pressed', (b.dataset.view === 'daily') === onDaily); });
+    renderDaily(cur, onDaily);
+    var g = goals()[kid];
+    $('paused').hidden = !onDaily || daily;
+    $('paused-title').textContent = g ? 'Daily jobs are paused' : 'No daily jobs yet';
+    $('paused-text').textContent = g ? cur.name + ' is saving for ' + (g.name || 'a goal') + '. Daily jobs start again when that goal is finished.' : 'Add one under Edit.';
+    $('new-goal').hidden = onDaily || !daily;
+    if (onDaily) $('goal').hidden = true;
+    $('jar').hidden = onDaily || (daily && t.owed === 0);
+    $('chores-sec').hidden = $('pens-sec').hidden = onDaily || daily;
+    $('totals-sec').hidden = $('history-sec').hidden = onDaily || (daily && !hasLog);
 
     // chore buttons with today's count for this kid
     var today = new Date(); today.setHours(0,0,0,0);
@@ -778,10 +814,23 @@
     var n = missed(k.id).length;
     return n ? n + ' missed' : 'All good';
   }
-  var recordCount = 7, shownDay = null;
+  var recordCount = 7, shownDay = null, view = null; // view: tab picked by hand, else the one that counts
+  $('views').addEventListener('click', function(ev){
+    var b = ev.target.closest('[data-view]'); if (!b) return;
+    view = b.dataset.view; render();
+  });
+  $('new-goal').addEventListener('submit', function(ev){
+    ev.preventDefault();
+    var name = $('ng-name').value.trim(), price = parseFloat($('ng-price').value);
+    if (!name || !(price > 0)) return;
+    goals()[state.kid] = { name: name, price: price };
+    $('ng-name').value = $('ng-price').value = ''; view = null;
+    if (document.activeElement) document.activeElement.blur();
+    save(); render(); scrollTo(0, 0);
+  });
   var STATUS = { done: '✓ Done', missed: '✗ Missed', off: 'Day off', madeup: '✓ Caught up' };
-  function renderDaily(cur){
-    var on = isDaily(cur), today = shownDay = dayKey(new Date());
+  function renderDaily(cur, showing){
+    var on = showing && isDaily(cur), today = shownDay = dayKey(new Date());
     $('today').hidden = !on;
     var late = on ? missed(cur.id) : [];
     $('catch-sec').hidden = !late.length;
@@ -894,7 +943,8 @@
   // ---- kid switch
   $('kids').addEventListener('click', function(ev){
     var b = ev.target.closest('.kid'); if (!b) return;
-    state.kid = b.dataset.id; showCount = 30; recordCount = 7;
+    state.kid = b.dataset.id; showCount = 30; recordCount = 7; view = null;
+    $('ng-name').value = $('ng-price').value = '';
     $('goal-confirm').hidden = true; $('goal-end').hidden = false;
     $('pay-confirm').hidden = true; $('pay-btn').hidden = false;
     save(); render();
@@ -1135,7 +1185,7 @@
   $('goal-yes').addEventListener('click', function(){
     var g = goals()[state.kid]; if (!g) return;
     if (goalBought(g)) state.log.push({ id: uid(), kid: state.kid, type: 'payout', name: 'Paid out', goal: g.name || 'the goal', amount: g.price, ts: Date.now() });
-    delete goals()[state.kid];
+    delete goals()[state.kid]; view = null;
     $('goal-confirm').hidden = true; $('goal-end').hidden = false;
     save(); render();
   });
@@ -1296,7 +1346,7 @@
    when the app opens and when it comes back to the front.
    Bump APP_VERSION on every change you push. */
 (function(){
-  var APP_VERSION = 'v2.0';
+  var APP_VERSION = 'v2.1';
   var TRIED_KEY = 'chores-update-tried';
   // Opening the app: reload into the new version by itself.
   // Coming back to it later: show a button, so a reload never interrupts a backup or restore.
