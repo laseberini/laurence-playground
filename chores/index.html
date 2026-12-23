@@ -251,7 +251,7 @@
   .togoal .bar{ height: 10px; width: 100%; background: var(--kcs); }
   .togoal .bar i{ background: var(--kc); }
   .under{ min-height: 24px; display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; text-align: center; }
-  .crosses{ color: var(--danger); font-size: 30px; font-weight: 800; line-height: 1; letter-spacing: 4px; padding: 4px 0; }
+  .crosses{ color: var(--danger); font-size: 36px; font-weight: 800; line-height: 1; padding: 4px 0; }
   .quiet{ display: flex; justify-content: center; gap: 4px 20px; flex-wrap: wrap; align-items: center; }
   .quiet .link{ min-height: 44px; }
 
@@ -264,7 +264,7 @@
   .grid .dh.now{ color: var(--ink); text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 2px; }
   .grid .av{ --kid: var(--kc); --kid-soft: var(--kcs); width: 34px; height: 34px; font-size: 16px; }
   .cell{ border: 2px solid transparent; border-radius: 12px; height: 42px; width: 100%; padding: 0; background: var(--bg); color: var(--muted); font-weight: 800; font-size: 17px; }
-  .cell.done, .cell.madeup{ background: var(--kcs); color: var(--kc); }
+  .cell.done{ background: var(--kcs); color: var(--kc); }
   .cell.missed{ background: var(--danger-soft); color: var(--danger); }
   .cell.now{ border: 2px dashed var(--kc); }
   .cell[aria-expanded="true"]{ border: 2px solid var(--ink); }
@@ -537,7 +537,7 @@
     </form>
 
     <div class="sec" data-page="daily">
-      <p class="hint">Everyone does one every day, and they swap turns. The money only counts while a child is saving for a goal. Without a goal it is just their chore. A missed day gives a red cross, and each chore done after that clears one.</p>
+      <p class="hint">Everyone does one every day, and they swap turns. The money only counts while a child is saving for a goal. Without a goal it is just their chore. A missed day gives a red cross. The next chore clears it.</p>
       <label class="check"><input type="checkbox" id="daily-on"> Use daily chores</label>
       <div class="sec" id="job-list"></div>
       <button class="btn ghost" type="button" id="job-add">+ Add a daily chore</button>
@@ -866,10 +866,12 @@
       ts: key === dayKey(new Date()) ? Date.now() : keyDate(key).getTime() + 43200000 // a fixed past day counts on that day
     });
   }
-  // doing a chore clears the oldest red cross; taking that chore back returns it
+  // doing a chore clears the red cross, however many days were missed; taking that chore back returns it
   function clearCross(kid, name, via){
-    var late = missed(kid); if (!late.length) return;
-    var r = dayRec(late[0], kid); r.status = 'madeup'; r.by = name; r.via = via;
+    missed(kid).forEach(function(d){
+      var r = dayRec(d, kid); r.status = 'madeup';
+      if (name) { r.by = name; r.via = via; }
+    });
   }
   function returnCross(kid, via){
     Object.keys(state.daily.days).forEach(function(d){
@@ -929,9 +931,6 @@
     save(); render(); scrollTo(0, 0);
   });
 
-  function crosses(n){
-    return '<div class="crosses" role="img" aria-label="' + n + ' missed">' + (n > 5 ? '✗ ' + n : new Array(n + 1).join('✗')) + '</div>';
-  }
   function tile(k, today){
     var g = goals()[k.id];
     var who = '<span class="who"><span class="av" id="tav-' + k.id + '"></span>' + esc(k.name) + '</span>';
@@ -941,7 +940,7 @@
       '<span class="big" aria-hidden="true">' + esc(j.icon || guessIcon(j.name)) + '</span><span class="jn">' + esc(j.name) + '</span>' +
       (pay ? '<span class="worth num">+' + R(pay) + '</span>' : '') +
       '<span class="cta">' + (st === 'done' ? '✓ Done' : st === 'off' ? 'Day off' : 'Tap when done') + '</span></button>' +
-      '<div class="under">' + (n ? crosses(n) : '') + (g ? '<button class="togoal" data-goalkid="' + k.id + '"><span>🎁 ' + esc(g.name || 'My goal') + '</span><span class="bar"><i style="width:' + goalPct(k) + '%"></i></span><span class="num">' + R(Math.max(0, totals(k.id).owed)) + ' of ' + R(g.price || 0) + '</span></button>' : '') + (st === 'done' ? '<button class="link undone" data-undone="' + k.id + '">Mark as not done</button>' : '') + '</div></div>';
+      '<div class="under">' + (n ? '<div class="crosses" role="img" aria-label="Missed a chore">✗</div>' : '') + (g ? '<button class="togoal" data-goalkid="' + k.id + '"><span>🎁 ' + esc(g.name || 'My goal') + '</span><span class="bar"><i style="width:' + goalPct(k) + '%"></i></span><span class="num">' + R(Math.max(0, totals(k.id).owed)) + ' of ' + R(g.price || 0) + '</span></button>' : '') + (st === 'done' ? '<button class="link undone" data-undone="' + k.id + '">Mark as not done</button>' : '') + '</div></div>';
   }
   function renderToday(show){
     var today = shownDay = dayKey(new Date()), now = keyDate(today);
@@ -967,8 +966,8 @@
   }
 
   // ---- week chart: tap a square to fix it
-  var MARK = { done: '✓', missed: '✗', off: '–', madeup: '✓' };
-  var SAYS = { done: 'done', missed: 'missed', off: 'day off', madeup: 'cleared' };
+  var MARK = { done: '✓', missed: '✗', off: '–', madeup: '✗' };
+  var SAYS = { done: 'done', missed: 'missed', off: 'day off', madeup: 'missed, cleared' };
   function renderWeek(team, today){
     $('week').hidden = !team.length;
     if (!team.length) return;
@@ -1006,7 +1005,8 @@
   $('pick').addEventListener('click', function(ev){
     var b = ev.target.closest('[data-set]'); if (!b || !picked) return;
     var a = picked.split('|'), k = kidById(a[0]), st = b.dataset.set;
-    if (st) setRec(a[1], k, st);
+    if (st === 'madeup') clearCross(k.id);
+    else if (st) setRec(a[1], k, st);
     else if (a[1] !== dayKey(new Date())) { picked = null; render(); return; }
     else clearRec(a[1], k);
     picked = null; save(); render();
@@ -1517,7 +1517,7 @@
    when the app opens and when it comes back to the front.
    Bump APP_VERSION on every change you push. */
 (function(){
-  var APP_VERSION = 'v3.3';
+  var APP_VERSION = 'v3.4';
   var TRIED_KEY = 'chores-update-tried';
   // Opening the app: reload into the new version by itself.
   // Coming back to it later: show a button, so a reload never interrupts a backup or restore.
