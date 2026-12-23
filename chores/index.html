@@ -202,6 +202,27 @@
   .row.penalty .amt{ color: var(--danger); }
   @keyframes pop{ 0%{ background: var(--kid); color:#fff } 100%{ background: var(--surface) } }
 
+  /* Daily jobs */
+  .today{ background: var(--surface); border: 1px solid var(--line); border-radius: 24px; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+  .job{
+    display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 12px; align-items: center;
+    background: var(--kcs); border-radius: 18px; padding: 12px;
+  }
+  .job .av{ --kid: var(--kc); --kid-soft: var(--kcs); }
+  .job .jn{ font: 600 18px/1.2 var(--display); overflow-wrap: anywhere; }
+  .job .jm{ font-size: 13px; color: var(--muted); }
+  .job .jm.bad{ color: var(--danger); font-weight: 700; }
+  .job .btn{ background: var(--kc); min-width: 84px; }
+  .job .btn.is-done{ background: transparent; color: var(--kc); border: 2px solid var(--kc); }
+  .stop{ background: var(--danger-soft); color: var(--danger); border-radius: 14px; padding: 12px 14px; font-weight: 700; }
+  .st{ border: 1px solid var(--line); background: none; border-radius: 10px; padding: 6px 10px; font-size: 13px; font-weight: 700; color: var(--muted); }
+  .st.missed{ background: var(--danger-soft); border-color: transparent; color: var(--danger); }
+  .st.done, .st.madeup{ background: var(--kid-soft); border-color: transparent; color: var(--kid); }
+  .job-row{ display: grid; grid-template-columns: 52px 1fr 40px; gap: 8px; align-items: center; }
+  .check{ display: flex; gap: 10px; align-items: center; font-weight: 600; }
+  .check input{ width: 22px; height: 22px; flex: none; accent-color: var(--kid); }
+  .lbl{ font-size: 13px; color: var(--muted); display: flex; flex-direction: column; gap: 4px; }
+
   /* History */
   .day{ font-size: 13px; font-weight: 600; color: var(--muted); margin: 8px 0 2px; text-transform: uppercase; letter-spacing: .05em; }
   .list{ display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--line); border-radius: 18px; overflow: hidden; }
@@ -267,7 +288,33 @@
     <button class="btn" id="nudge-btn">Back up now</button>
   </div>
 
-  <section class="jar" aria-live="polite">
+  <section class="today" id="today" hidden>
+    <div class="sec-head">
+      <h2>Today's jobs</h2>
+      <button class="link" data-edit>Edit</button>
+    </div>
+    <div id="stops" class="sec" aria-live="polite"></div>
+    <div id="jobs" class="sec"></div>
+    <div class="pay">
+      <button class="btn ghost" id="swap">Swap turns</button>
+      <button class="btn ghost" id="dayoff">Day off</button>
+    </div>
+  </section>
+
+  <section class="sec" id="catch-sec" hidden>
+    <h2>Catch up</h2>
+    <p class="hint" id="catch-hint"></p>
+    <div class="chores" id="catch"></div>
+  </section>
+
+  <section class="sec" id="record-sec" hidden>
+    <h2><span class="kidname"></span>'s daily jobs</h2>
+    <p class="hint">Got one wrong? Tap its label to change it.</p>
+    <div id="record"></div>
+    <button class="btn ghost more" id="record-more" hidden>Show more</button>
+  </section>
+
+  <section class="jar" id="jar" aria-live="polite">
     <div>
       <div class="label"><span class="kidname"></span> <span id="owed-word">is owed</span></div>
       <div class="owed num" id="owed">R0</div>
@@ -302,30 +349,40 @@
       <span class="togo num" id="goal-togo"></span>
       <span class="have num" id="goal-have"></span>
     </div>
+    <div class="pay">
+      <button class="btn ghost" id="goal-end"></button>
+      <div class="pay-confirm" id="goal-confirm" hidden>
+        <p style="margin:0 0 8px" id="goal-confirm-text"></p>
+        <div class="pay">
+          <button class="btn" id="goal-yes">Yes, finish it</button>
+          <button class="btn ghost" id="goal-no">Cancel</button>
+        </div>
+      </div>
+    </div>
   </section>
 
-  <section class="sec">
+  <section class="sec" id="chores-sec">
     <div class="sec-head">
       <h2>Done a chore?</h2>
-      <button class="link" id="edit-open">Edit</button>
+      <button class="link" data-edit>Edit</button>
     </div>
     <p class="hint">Tap it to add the money to <span class="kidname"></span>'s jar.</p>
     <div class="chores" id="chores"></div>
   </section>
 
-  <section class="sec">
+  <section class="sec" id="pens-sec">
     <h2>Penalty?</h2>
     <p class="hint">Tap it to take the money off <span class="kidname"></span>'s jar.</p>
     <div class="chores" id="pens"></div>
   </section>
 
-  <section class="sec">
+  <section class="sec" id="totals-sec">
     <h2><span class="kidname"></span>'s totals</h2>
     <p class="hint">How many times each one has happened, and what it added up to.</p>
     <div id="totals"></div>
   </section>
 
-  <section class="sec">
+  <section class="sec" id="history-sec">
     <div class="sec-head">
       <h2><span class="kidname"></span>'s history</h2>
       <span class="hint num" id="hist-count"></span>
@@ -386,6 +443,18 @@
         <button class="btn danger" type="submit" aria-label="Add penalty" style="padding:10px 0">+</button>
       </div>
     </form>
+
+    <div class="sec">
+      <h2>Daily jobs</h2>
+      <p class="hint">For any child without a savings goal. The jobs swap between the children every day, and are not paid.</p>
+      <label class="check"><input type="checkbox" id="daily-on"> Use daily jobs when there's no goal</label>
+      <div class="sec" id="job-list"></div>
+      <button class="btn ghost" type="button" id="job-add">+ Add a daily job</button>
+      <label class="lbl">Missed jobs before the warning shows
+        <input class="field num" id="daily-limit" type="number" inputmode="numeric" min="1" step="1"></label>
+      <label class="lbl">What the warning says
+        <input class="field" id="daily-warn"></label>
+    </div>
 
     <div class="sec">
       <h2>Children</h2>
@@ -465,11 +534,22 @@
       goals: {},
       // a new phone skips the extras that were added for the first family
       penalties: [],
+      daily: freshDaily(false),
       seeded: { zac: true, adam: true, setTable: true, poolLeaves: true, penalties: true }
+    };
+  }
+  // daily jobs, for a child without a goal. days[date][kid] = { name, icon, status, by }
+  // status: done | missed | off | madeup (missed, then cleared by an extra chore)
+  function freshDaily(on){
+    return {
+      on: on, limit: 3, warn: 'No TV or treats', offset: 0, days: {},
+      from: {}, // per child: first day not yet checked for a miss
+      jobs: [{ id: uid(), name: 'Wash dishes', icon: '🍽️' }, { id: uid(), name: 'Open curtains', icon: '🪟' }]
     };
   }
   // data saved before children could be named belongs to Zac and Adam
   function normalize(s){
+    if (!s.daily) s.daily = freshDaily(!Array.isArray(s.kids) || s.kids.some(function(k){ return k.id === 'zac'; }));
     if (!Array.isArray(s.penalties)) s.penalties = [];
     if (!Array.isArray(s.kids)) s.kids = [{ id: 'zac', name: 'Zac', color: 0 }, { id: 'adam', name: 'Adam', color: 1 }];
     return s;
@@ -564,6 +644,7 @@
   function render(){
     if (!kids().length) { showSetup(); return; }
     if (!kidById(state.kid)) state.kid = kids()[0].id;
+    settle();
     var kid = state.kid, cur = kidById(kid);
     document.body.style.setProperty('--kid', 'var(--c' + cur.color + ')');
     document.body.style.setProperty('--kid-soft', 'var(--c' + cur.color + 's)');
@@ -571,7 +652,7 @@
     $('kids').innerHTML = kids().map(function(k){
       return '<button class="kid" data-id="' + k.id + '" style="' + colorVars(k) + '" aria-pressed="' + (k.id === kid) + '">' +
         '<span class="av" id="av-' + k.id + '"></span><span class="txt"><span class="name">' + esc(k.name) + '</span>' +
-        '<span class="bal num">' + R(totals(k.id).owed) + ' owed</span></span></button>';
+        '<span class="bal num">' + tabNote(k) + '</span></span></button>';
     }).join('');
     kids().forEach(function(k){ paintAvatar($('av-' + k.id), k); });
     document.querySelectorAll('.kidname').forEach(function(el){ el.textContent = cur.name; });
@@ -587,6 +668,11 @@
     $('pay-amt').textContent = R(t.owed);
     renderGoal(kid, t.owed);
     renderNudge();
+    renderDaily(cur);
+    var daily = isDaily(cur), hasLog = state.log.some(function(e){ return e.kid === kid; });
+    $('jar').hidden = daily && t.owed === 0;
+    $('chores-sec').hidden = $('pens-sec').hidden = daily;
+    $('totals-sec').hidden = $('history-sec').hidden = daily && !hasLog;
 
     // chore buttons with today's count for this kid
     var today = new Date(); today.setHours(0,0,0,0);
@@ -644,7 +730,7 @@
         var isPay = e.type === 'payout', minus = isPay || e.type === 'penalty';
         html += '<div class="row' + (isPay ? ' payout' : '') + (e.type === 'penalty' ? ' penalty' : '') + '" data-id="' + e.id + '">' +
           '<span class="ri" aria-hidden="true">' + (isPay ? '💰' : esc(e.icon || guessIcon(e.name))) + '</span>' +
-          '<div class="what"><div>' + (isPay ? 'Paid out' : esc(e.name)) + '</div><div class="when num">' + timeLabel(e.ts) + '</div></div>' +
+          '<div class="what"><div>' + (isPay ? (e.goal ? 'Bought ' + esc(e.goal) : 'Paid out') : esc(e.name)) + '</div><div class="when num">' + timeLabel(e.ts) + '</div></div>' +
           '<span class="amt num">' + (minus ? '−' : '+') + R(e.amount) + '</span>' +
           '<button class="del" data-del="' + e.id + '" aria-label="Delete ' + (isPay ? 'payout' : esc(e.name)) + '">Delete</button></div>';
       });
@@ -654,11 +740,162 @@
     $('more').hidden = items.length <= showCount;
   }
 
+  // ---- daily jobs
+  function isDaily(k){ return state.daily.on && state.daily.jobs.length > 0 && !goals()[k.id]; }
+  function dayKey(d){ return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+  function keyDate(key){ var a = key.split('-'); return new Date(+a[0], a[1] - 1, +a[2]); }
+  function nextDay(key){ var d = keyDate(key); d.setDate(d.getDate() + 1); return dayKey(d); }
+  function dayNumber(key){ var a = key.split('-'); return Math.round(Date.UTC(+a[0], a[1] - 1, +a[2]) / 86400000); }
+  function dayRec(key, kid){ return (state.daily.days[key] || {})[kid]; }
+  function setRec(key, k, status){
+    var r = dayRec(key, k.id), j = r || jobFor(k, key);
+    if (!state.daily.days[key]) state.daily.days[key] = {};
+    state.daily.days[key][k.id] = { name: j.name, icon: j.icon, status: status };
+  }
+  function jobFor(k, key){
+    var jobs = state.daily.jobs, n = dayNumber(key) + kids().indexOf(k) + state.daily.offset;
+    return jobs[((n % jobs.length) + jobs.length) % jobs.length];
+  }
+  function missed(kid){
+    return Object.keys(state.daily.days).filter(function(d){ var r = dayRec(d, kid); return r && r.status === 'missed'; }).sort();
+  }
+  // every finished day without a tick becomes a miss
+  function settle(){
+    var today = dayKey(new Date()), from = state.daily.from, changed = false;
+    kids().forEach(function(k){
+      if (!isDaily(k)) { if (from[k.id]) { delete from[k.id]; changed = true; } return; }
+      if (!from[k.id]) { from[k.id] = today; changed = true; return; }
+      if (from[k.id] >= today) return;
+      // app not opened for over a week (holiday, lost phone): don't pile up misses
+      var away = dayNumber(today) - dayNumber(from[k.id]) > 7;
+      for (var d = from[k.id]; d < today; d = nextDay(d)) if (!dayRec(d, k.id)) setRec(d, k, away ? 'off' : 'missed');
+      from[k.id] = today; changed = true;
+    });
+    if (changed) save();
+  }
+  function tabNote(k){
+    if (!isDaily(k)) return R(totals(k.id).owed) + ' owed';
+    var n = missed(k.id).length;
+    return n ? n + ' missed' : 'All good';
+  }
+  var recordCount = 7, shownDay = null;
+  var STATUS = { done: '✓ Done', missed: '✗ Missed', off: 'Day off', madeup: '✓ Caught up' };
+  function renderDaily(cur){
+    var on = isDaily(cur), today = shownDay = dayKey(new Date());
+    $('today').hidden = !on;
+    var late = on ? missed(cur.id) : [];
+    $('catch-sec').hidden = !late.length;
+    var past = on ? Object.keys(state.daily.days).filter(function(d){ return d < today && dayRec(d, cur.id); }).sort().reverse() : [];
+    $('record-sec').hidden = !past.length;
+    if (!on) return;
+
+    var team = kids().filter(isDaily);
+    $('stops').innerHTML = team.filter(function(k){ return missed(k.id).length >= state.daily.limit; }).map(function(k){
+      return '<div class="stop">🚫 ' + esc(k.name) + ': ' + esc(state.daily.warn) + '</div>';
+    }).join('');
+    $('stops').hidden = !$('stops').innerHTML;
+    $('jobs').innerHTML = team.map(function(k){
+      var r = dayRec(today, k.id), j = r || jobFor(k, today), n = missed(k.id).length, off = r && r.status === 'off', done = r && r.status === 'done';
+      return '<div class="job" style="' + colorVars(k) + '"><span class="av" id="jav-' + k.id + '"></span>' +
+        '<div><div class="jn">' + esc(j.icon || guessIcon(j.name)) + ' ' + esc(j.name) + '</div>' +
+        '<div class="jm' + (n ? ' bad' : '') + '">' + esc(k.name) + (n ? ' · ' + n + ' missed' : '') + '</div></div>' +
+        (off ? '<span class="jm">Day off</span>' :
+          '<button class="btn' + (done ? ' is-done' : '') + '" data-job="' + k.id + '" aria-pressed="' + !!done + '">' + (done ? '✓ Done' : 'Done?') + '</button>') + '</div>';
+    }).join('');
+    team.forEach(function(k){ paintAvatar($('jav-' + k.id), k); });
+    var recs = team.map(function(k){ return dayRec(today, k.id); });
+    var allOff = recs.every(function(r){ return r && r.status === 'off'; });
+    $('swap').hidden = state.daily.jobs.length < 2 || recs.some(Boolean);
+    $('dayoff').hidden = recs.every(function(r){ return r && r.status === 'done'; });
+    $('dayoff').textContent = allOff || recs.some(function(r){ return r && r.status === 'off'; }) ? 'Cancel day off' : 'Day off';
+
+    $('catch-hint').textContent = cur.name + ' has ' + late.length + ' missed. Tap an extra chore when it is done to clear one. No money for these.';
+    $('catch').innerHTML = state.chores.map(function(c){
+      return '<button class="chore" data-id="' + c.id + '"><span class="ci" aria-hidden="true">' + esc(iconOf(c)) + '</span><span class="cn">' + esc(c.name) + '</span></button>';
+    }).join('');
+
+    $('record').innerHTML = '<div class="list">' + past.slice(0, recordCount).map(function(d){
+      var r = dayRec(d, cur.id);
+      return '<div class="row"><span class="ri" aria-hidden="true">' + esc(r.icon || guessIcon(r.name)) + '</span>' +
+        '<div class="what"><div>' + esc(r.name) + '</div><div class="when">' + dayLabel(keyDate(d).getTime()) + (r.by ? ' · cleared by ' + esc(r.by) : '') + '</div></div>' +
+        '<button class="st ' + r.status + '" data-day="' + d + '">' + STATUS[r.status] + '</button></div>';
+    }).join('') + '</div>';
+    $('record-more').hidden = past.length <= recordCount;
+  }
+  function boom(el){ var r = el.getBoundingClientRect(); fireworks(r.left + r.width / 2, r.top + r.height / 2); }
+  $('jobs').addEventListener('click', function(ev){
+    var b = ev.target.closest('[data-job]'); if (!b) return;
+    if (shownDay !== dayKey(new Date())) { render(); return; } // midnight passed: show the new day first
+    var k = kidById(b.dataset.job), r = dayRec(shownDay, k.id);
+    if (r) delete state.daily.days[shownDay][k.id];
+    else { setRec(shownDay, k, 'done'); boom(b); }
+    save(); render();
+  });
+  $('swap').addEventListener('click', function(){ state.daily.offset++; save(); render(); });
+  $('dayoff').addEventListener('click', function(){
+    if (shownDay !== dayKey(new Date())) { render(); return; }
+    var team = kids().filter(isDaily);
+    var undo = team.some(function(k){ var r = dayRec(shownDay, k.id); return r && r.status === 'off'; });
+    team.forEach(function(k){
+      var r = dayRec(shownDay, k.id);
+      if (undo) { if (r && r.status === 'off') delete state.daily.days[shownDay][k.id]; }
+      else if (!r) setRec(shownDay, k, 'off');
+    });
+    save(); render();
+  });
+  $('catch').addEventListener('click', function(ev){
+    var b = ev.target.closest('.chore'); if (!b) return;
+    var c = state.chores.filter(function(x){ return x.id === b.dataset.id; })[0], late = missed(state.kid);
+    if (!c || !late.length) return;
+    var r = dayRec(late[0], state.kid); r.status = 'madeup'; r.by = c.name;
+    boom(b); save(); render();
+  });
+  $('record').addEventListener('click', function(ev){
+    var b = ev.target.closest('[data-day]'); if (!b) return;
+    var r = dayRec(b.dataset.day, state.kid); if (!r) return;
+    r.status = { missed: 'done', done: 'off', off: 'missed', madeup: 'missed' }[r.status]; delete r.by;
+    save(); render();
+  });
+  $('record-more').addEventListener('click', function(){ recordCount += 14; render(); });
+  function newDayCheck(){ if (shownDay && shownDay !== dayKey(new Date())) render(); }
+  document.addEventListener('visibilitychange', function(){ if (!document.hidden) newDayCheck(); });
+  setInterval(newDayCheck, 60000);
+
+  // daily jobs in the Edit sheet
+  function renderDailyEdit(){
+    var d = state.daily;
+    $('daily-on').checked = d.on; $('daily-limit').value = d.limit; $('daily-warn').value = d.warn;
+    $('job-list').innerHTML = d.jobs.map(function(j){
+      return '<div class="job-row" data-id="' + j.id + '"><input class="field icon" data-f="icon" maxlength="8" value="' + esc(j.icon || guessIcon(j.name)) + '" aria-label="Icon">' +
+        '<input class="field" id="jn-' + j.id + '" data-f="name" value="' + esc(j.name) + '" aria-label="Daily job">' +
+        '<button class="x" data-jrm="' + j.id + '" aria-label="Remove ' + esc(j.name) + '">×</button></div>';
+    }).join('');
+  }
+  $('daily-on').addEventListener('change', function(){ state.daily.on = this.checked; save(); render(); });
+  $('daily-limit').addEventListener('input', function(){ var n = parseInt(this.value, 10); if (n >= 1) { state.daily.limit = n; save(); } });
+  $('daily-warn').addEventListener('input', function(){ if (this.value.trim()) { state.daily.warn = this.value.trim(); save(); } });
+  $('job-add').addEventListener('click', function(){
+    var j = { id: uid(), name: 'New job', icon: '' };
+    state.daily.jobs.push(j); save(); renderDailyEdit();
+    $('jn-' + j.id).focus(); $('jn-' + j.id).select();
+  });
+  $('job-list').addEventListener('input', function(ev){
+    var row = ev.target.closest('[data-id]'), v = ev.target.value.trim();
+    var j = state.daily.jobs.filter(function(x){ return x.id === row.dataset.id; })[0]; if (!j) return;
+    if (ev.target.dataset.f === 'icon') j.icon = v; else if (v) j.name = v;
+    save();
+  });
+  $('job-list').addEventListener('click', function(ev){
+    var rm = ev.target.closest('[data-jrm]'), yes = ev.target.closest('[data-jyes]');
+    if (rm) rm.outerHTML = '<button class="x" data-jyes="' + rm.dataset.jrm + '" aria-label="Confirm remove" style="color:var(--danger);font-size:14px;font-weight:700">Del?</button>';
+    if (yes) { state.daily.jobs = state.daily.jobs.filter(function(j){ return j.id !== yes.dataset.jyes; }); save(); renderDailyEdit(); }
+  });
 
   // ---- kid switch
   $('kids').addEventListener('click', function(ev){
     var b = ev.target.closest('.kid'); if (!b) return;
-    state.kid = b.dataset.id; showCount = 30;
+    state.kid = b.dataset.id; showCount = 30; recordCount = 7;
+    $('goal-confirm').hidden = true; $('goal-end').hidden = false;
     $('pay-confirm').hidden = true; $('pay-btn').hidden = false;
     save(); render();
   });
@@ -718,6 +955,8 @@
       state.log = state.log.filter(function(e){ return e.kid !== id; });
       if (state.goals) delete state.goals[id];
       if (state.photos) delete state.photos[id];
+      delete state.daily.from[id];
+      Object.keys(state.daily.days).forEach(function(d){ delete state.daily.days[d][id]; });
       save(); renderChildren(); renderGoals(); renderPhotos(); render();
     }
   });
@@ -827,7 +1066,8 @@
         '<button class="x" data-rm="' + c.id + '" aria-label="Remove ' + esc(c.name) + '">×</button></div>';
     }).join('') || '<p class="hint">None yet. Add one below.</p>';
   }
-  $('edit-open').addEventListener('click', function(){ renderChildren(); renderEdit(); renderGoals(); renderPhotos(); $('bk-msg').textContent = ''; $('sheet').hidden = false; });
+  function openSheet(){ renderDailyEdit(); renderChildren(); renderEdit(); renderGoals(); renderPhotos(); $('bk-msg').textContent = ''; $('sheet').hidden = false; }
+  document.querySelectorAll('[data-edit]').forEach(function(b){ b.addEventListener('click', openSheet); });
   function closeSheet(){ $('sheet').hidden = true; render(); }
   $('edit-close').addEventListener('click', closeSheet);
   $('sheet').addEventListener('click', function(ev){ if (ev.target === $('sheet')) closeSheet(); });
@@ -880,10 +1120,25 @@
     $('goal-bar').setAttribute('aria-valuenow', Math.round(pct));
     $('goal-togo').textContent = left > 0 ? R(left) + ' to go' : 'Goal reached! 🎉';
     $('goal-have').textContent = kidName(kid) + ' has ' + R(Math.max(0, have)) + ' (' + Math.floor(pct) + '%)';
+    $('goal-end').textContent = price > 0 && left === 0 ? 'We bought it! 🎉' : 'End this goal';
     $('goal-pic').innerHTML = g.photo
       ? '<img src="' + g.photo + '" alt="' + esc(g.name || 'Goal') + '">'
       : '<span class="ph"><b>🎁</b>Tap to add a picture</span>';
   }
+  function goalBought(g){ return g.price > 0 && totals(state.kid).owed >= g.price; }
+  $('goal-end').addEventListener('click', function(){
+    var g = goals()[state.kid], next = state.daily.on ? ' Then daily jobs start.' : '';
+    $('goal-confirm-text').textContent = (goalBought(g) ? 'Take ' + R(g.price) + ' out of the jar and finish this goal?' : 'End this goal? The money in the jar stays.') + next;
+    $('goal-confirm').hidden = false; $('goal-end').hidden = true;
+  });
+  $('goal-no').addEventListener('click', function(){ $('goal-confirm').hidden = true; $('goal-end').hidden = false; });
+  $('goal-yes').addEventListener('click', function(){
+    var g = goals()[state.kid]; if (!g) return;
+    if (goalBought(g)) state.log.push({ id: uid(), kid: state.kid, type: 'payout', name: 'Paid out', goal: g.name || 'the goal', amount: g.price, ts: Date.now() });
+    delete goals()[state.kid];
+    $('goal-confirm').hidden = true; $('goal-end').hidden = false;
+    save(); render();
+  });
   var goalFor = null;
   $('goal-pic').addEventListener('click', function(){ goalFor = state.kid; $('goal-file').value = ''; $('goal-file').click(); });
   function renderGoals(){
@@ -1029,7 +1284,7 @@
     if (!pending) return;
     state = normalize(pending); pending = null; save();
     $('bk-confirm').hidden = true;
-    renderChildren(); renderEdit(); renderGoals(); renderPhotos(); render();
+    renderDailyEdit(); renderChildren(); renderEdit(); renderGoals(); renderPhotos(); render();
     $('bk-msg').textContent = 'Restored. ' + state.log.length + ' entries loaded.';
   });
 
@@ -1041,7 +1296,7 @@
    when the app opens and when it comes back to the front.
    Bump APP_VERSION on every change you push. */
 (function(){
-  var APP_VERSION = 'v1.2';
+  var APP_VERSION = 'v2.0';
   var TRIED_KEY = 'chores-update-tried';
   // Opening the app: reload into the new version by itself.
   // Coming back to it later: show a button, so a reload never interrupts a backup or restore.

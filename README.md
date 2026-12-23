@@ -60,6 +60,10 @@ names the first time it opens). Tap a chore to add its money,
 see what each child is owed, mark payouts, and edit the chore list. Data stays
 on the phone; use the Backup section in Edit chores to save a copy.
 
+A child with a savings goal earns money towards it. A child without one gets
+unpaid daily jobs that swap every day; missed jobs add up until they are
+cleared by doing an extra chore.
+
 **Live:** https://laseberini.github.io/laurence-playground/chores/
 
 ## 🌿 Fizz Lawn — [`fizz-lawn/`](fizz-lawn/index.html)
