@@ -542,7 +542,7 @@
     </form>
 
     <div class="sec" data-page="daily">
-      <p class="hint">Everyone does one each day, and they swap turns. The money only counts while a child is saving for a goal. Without a goal it is just their chore. A missed day gives a red cross. The next chore clears it.</p>
+      <p class="hint">Everyone does one each day, and they swap turns. With only one chore, they take turns doing it. The money only counts while a child is saving for a goal. Without a goal it is just their chore. A missed day gives a red cross. The next chore clears it.</p>
       <label class="check"><input type="checkbox" id="daily-on"> Use daily chores</label>
       <label class="check"><input type="checkbox" id="weekend-off"> No daily chores on weekends</label>
       <div class="sec" id="job-list"></div>
@@ -869,7 +869,7 @@
   function dayNumber(key){ var a = key.split('-'); return Math.round(Date.UTC(+a[0], a[1] - 1, +a[2]) / 86400000); }
   function dayRec(key, kid){ return (state.daily.days[key] || {})[kid]; }
   function setRec(key, k, status){
-    var r = dayRec(key, k.id), j = r || jobFor(k, key);
+    var r = dayRec(key, k.id), j = r || jobFor(k, key) || FREE;
     if (r && r.status === status) return;
     if (typeof j.amount !== 'number') j = { name: j.name, icon: j.icon, amount: (state.daily.jobs.filter(function(x){ return x.name === j.name; })[0] || {}).amount || 0 };
     clearRec(key, k);
@@ -914,9 +914,12 @@
     daily.offset += turnNumber(key, daily.weekendOff) - turnNumber(key, off);
     daily.weekendOff = off;
   }
-  function jobFor(k, key){
-    var jobs = state.daily.jobs, n = turnNumber(key, state.daily.weekendOff) + kids().indexOf(k) + state.daily.offset;
-    return jobs[((n % jobs.length) + jobs.length) % jobs.length];
+  // fewer chores than children: the spare turns are free, so a single chore still rotates
+  var FREE = { name: 'Not your turn', icon: '🛋️', amount: 0 };
+  function slots(){ return Math.max(state.daily.jobs.length, kids().length); }
+  function jobFor(k, key){ // null when it is not this child's turn
+    var n = turnNumber(key, state.daily.weekendOff) + kids().indexOf(k) + state.daily.offset, len = slots();
+    return state.daily.jobs[((n % len) + len) % len] || null;
   }
   function missed(kid){
     return Object.keys(state.daily.days).filter(function(d){ var r = dayRec(d, kid); return r && r.status === 'missed'; }).sort();
@@ -930,7 +933,7 @@
       if (from[k.id] >= today) return;
       // app not opened for over a week (holiday, lost phone): don't pile up misses
       var away = dayNumber(today) - dayNumber(from[k.id]) > 7;
-      for (var d = from[k.id]; d < today; d = nextDay(d)) if (!dayRec(d, k.id) && !resting(d)) setRec(d, k, away ? 'off' : 'missed');
+      for (var d = from[k.id]; d < today; d = nextDay(d)) if (!dayRec(d, k.id) && !resting(d)) setRec(d, k, away || !jobFor(k, d) ? 'off' : 'missed');
       from[k.id] = today; changed = true;
     });
     if (changed) save();
@@ -980,8 +983,8 @@
   function tile(k, today){
     var g = goals()[k.id];
     var who = '<span class="who"><span class="av" id="tav-' + k.id + '"></span>' + esc(k.name) + '</span>';
-    var r = dayRec(today, k.id), j = r || jobFor(k, today), rest = !r && resting(today), st = r ? r.status : rest ? 'off' : '', n = missed(k.id).length;
-    if (rest) j = { name: 'Weekend', icon: '🛋️' };
+    var r = dayRec(today, k.id), j = r || jobFor(k, today), rest = !r && (resting(today) || !j), st = r ? r.status : rest ? 'off' : '', n = missed(k.id).length;
+    if (rest) j = resting(today) ? { name: 'Weekend', icon: '🛋️' } : FREE;
     var paid = dayPay(today, k.id), pay = paid ? paid.amount : g && !st ? j.amount : 0;
     return '<div class="tcol" style="' + colorVars(k) + '"><button class="tile ' + st + '" data-job="' + k.id + '"' + (st ? ' disabled' : '') + '>' + who +
       '<span class="big" aria-hidden="true">' + esc(j.icon || guessIcon(j.name)) + '</span><span class="jn">' + esc(j.name) + '</span>' +
@@ -993,11 +996,12 @@
     var today = shownDay = dayKey(new Date()), now = keyDate(today);
     $('today-view').hidden = !show;
     if (!show) return;
-    var team = kids().filter(isDaily), recs = team.map(function(k){ return dayRec(today, k.id); });
-    var left = team.filter(function(k, i){ return !recs[i]; });
+    var team = kids().filter(isDaily), active = team.filter(function(k){ return dayRec(today, k.id) || jobFor(k, today); });
+    var recs = active.map(function(k){ return dayRec(today, k.id); });
+    var left = active.filter(function(k, i){ return !recs[i]; });
     var rest = resting(today), off = recs.some(function(r){ return r && r.status === 'off'; });
     var some = recs.some(function(r){ return r && r.status === 'done'; });
-    $('hello').textContent = !state.daily.jobs.length ? 'No daily chores yet' : rest ? 'No chores today' : left.length === team.length ? 'Daily Chores' :
+    $('hello').textContent = !state.daily.jobs.length ? 'No daily chores yet' : rest ? 'No chores today' : left.length === active.length ? 'Daily Chores' :
       left.length ? 'Just ' + left.map(function(k){ return k.name; }).join(' and ') + ' to go' : some ? 'All done' : 'Day off';
     $('hello-sub').textContent = now.toLocaleDateString('en-ZA', { weekday: 'long', day: 'numeric', month: 'long' }) +
       (state.daily.jobs.length ? '' : '. Add them under Settings, Daily Chores.');
@@ -1006,7 +1010,7 @@
     team.forEach(function(k){ paintAvatar($('tav-' + k.id), k); });
 
     $('quiet').hidden = !team.length;
-    $('swap').hidden = rest || state.daily.jobs.length < 2 || recs.some(Boolean);
+    $('swap').hidden = rest || slots() < 2 || recs.some(Boolean);
     $('dayoff').hidden = rest || !off && !left.length;
     $('dayoff').textContent = off ? 'Cancel day off' : 'Day off';
     renderWeek(team, today);
@@ -1025,7 +1029,7 @@
     $('grid').innerHTML = '<span></span>' + week.map(function(x, i){ return '<span class="dh' + (x === today ? ' now' : '') + '">' + 'MTWTFSS'[i] + '</span>'; }).join('') +
       team.map(function(k){
         return '<span class="av" id="wav-' + k.id + '" style="' + colorVars(k) + '"></span>' + week.map(function(x){
-          var r = dayRec(x, k.id), id = k.id + '|' + x, rest = !r && resting(x);
+          var r = dayRec(x, k.id), id = k.id + '|' + x, rest = !r && (resting(x) || (x === today && !jobFor(k, x)));
           return '<button class="cell ' + (r ? r.status : x === today && !rest ? 'now' : '') + '" style="' + colorVars(k) + '" data-cell="' + id + '" aria-expanded="' + (picked === id) + '"' +
             (r || (x === today && !rest) ? '' : ' disabled') + ' aria-label="' + esc(k.name) + ', ' + dayLabel(keyDate(x).getTime()) + (r ? ', ' + SAYS[r.status] : rest ? ', no chore' : '') + '">' + (r ? MARK[r.status] : rest ? '–' : '') + '</button>';
         }).join('');
@@ -1046,7 +1050,7 @@
         '<button data-set="yes" aria-pressed="' + did + '">✓ Done</button><button data-set="no" aria-pressed="' + !did + '">Not done</button></div>';
       return;
     }
-    var r = dayRec(pk[1], k.id), j = r || jobFor(k, pk[1]), st = r ? r.status : '';
+    var r = dayRec(pk[1], k.id), j = r || jobFor(k, pk[1]) || FREE, st = r ? r.status : '';
     var opts = [['done', '✓ Done'], pk[1] === today ? ['', 'Not yet'] : ['missed', '✗ Missed'], ['off', 'Day off']];
     if (st === 'missed' || st === 'madeup') opts.push(['madeup', 'Cleared']);
     $('pick').innerHTML = '<div><b>' + esc(k.name) + ', ' + dayLabel(keyDate(pk[1]).getTime()) + '</b><br><span class="hint">' + esc(j.icon || guessIcon(j.name)) + ' ' + esc(j.name) +
@@ -1095,7 +1099,7 @@
     team.forEach(function(k){
       var r = dayRec(shownDay, k.id);
       if (undo) { if (r && r.status === 'off') clearRec(shownDay, k); }
-      else if (!r) setRec(shownDay, k, 'off');
+      else if (!r && jobFor(k, shownDay)) setRec(shownDay, k, 'off');
     });
     save(); render();
   });
@@ -1580,7 +1584,7 @@
    when the app opens and when it comes back to the front.
    Bump APP_VERSION on every change you push. */
 (function(){
-  var APP_VERSION = 'v3.6';
+  var APP_VERSION = 'v3.7';
   var TRIED_KEY = 'chores-update-tried';
   // Opening the app: reload into the new version by itself.
   // Coming back to it later: show a button, so a reload never interrupts a backup or restore.
