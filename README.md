@@ -133,7 +133,7 @@ explained in plain words. Every line was checked with Stockfish.
 
 ## ♘ Chess Principles — [`scotch-gambit/`](scotch-gambit/index.html)
 
-"What would you play?" 90 early positions as White, mostly from the Center Game
+"What would you play?" 107 positions as White, mostly from the Center Game
 and common replies to 1.e4. Nothing to memorise: any good move counts, and it
 names the principle behind it. (It started as a Scotch Gambit trainer, so the
 folder keeps that name to keep saved links working.)
@@ -143,6 +143,7 @@ folder keeps that name to keep saved links working.)
 - Rounds of 8. A bad move shows Black's best answer; try again or tap Show me.
 - Retry any position or the whole round, retry the ones you missed, or work on
   one principle. Only the first try counts.
+- **Free or a trap?** is a harder set: some pieces really are free, some are bait.
 - Every legal move in every position was rated with Stockfish and is stored in
   the page. Progress stays on the phone, and the app updates itself.
 
